@@ -3,9 +3,8 @@ import { cx } from '../../utils/cx'
 import styles from './AnalysisChart.module.css'
 
 const NBSP = ' '
-const SERIES_COLORS = 4 // s0…s3 в CSS; серии сверх этого идут по кругу
+const SERIES_COLORS = 4
 
-/** «Красивый» шаг оси: 1, 2, 2.5, 5 × 10^n. */
 function niceStep(raw: number): number {
   const base = 10 ** Math.floor(Math.log10(raw))
   const f = raw / base
@@ -15,7 +14,6 @@ function niceStep(raw: number): number {
 
 const round = (x: number) => Number(x.toFixed(10))
 
-/** Ось от нуля до «круглого» максимума, примерно на 5 делений. Отрицательные значения не поддерживаются. */
 export function buildAxis(max: number, targetTicks = 5): { max: number; ticks: number[] } {
   if (!(max > 0)) return { max: 1, ticks: [0, 1] }
   const step = niceStep(max / targetTicks)
@@ -36,7 +34,6 @@ interface AnalysisChartProps {
   chart: ChartData
 }
 
-/** Сгруппированная горизонтальная диаграмма на HTML/CSS: без библиотек, текст выделяется и копируется. */
 export default function AnalysisChart({ chart }: AnalysisChartProps) {
   const { series, categories, unit } = chart
   const values = categories
@@ -44,7 +41,6 @@ export default function AnalysisChart({ chart }: AnalysisChartProps) {
     .filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
 
   const axis = buildAxis(Math.max(0, ...values))
-  // Одинаковое число знаков у всех значений: «6,0», а не «6».
   const digits = Math.max(0, ...values.map(decimals))
   const format = (v: number) =>
     `${v.toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits })}${unit ? NBSP + unit : ''}`
@@ -87,7 +83,6 @@ export default function AnalysisChart({ chart }: AnalysisChartProps) {
                 const v = cat.values[s.key]
                 return (
                   <div key={s.key} className={styles.lane}>
-                    {/* Для скринридеров значение подписано названием серии. */}
                     <span className={styles.srOnly}>{s.label}: </span>
                     {typeof v === 'number' ? format(v) : '—'}
                   </div>

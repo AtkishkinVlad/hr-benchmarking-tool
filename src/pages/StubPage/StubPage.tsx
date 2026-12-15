@@ -1,9 +1,9 @@
 import { Fragment, type ReactNode } from 'react'
-import ScrollArea from '../components/ScrollArea/ScrollArea'
+import ScrollArea from '../../components/ScrollArea/ScrollArea'
 import styles from './StubPage.module.css'
-import PageHeader from '../components/PageHeader/PageHeader'
-import StateMessage, { StateTitle } from '../components/StateMessage/StateMessage'
-import Button from '../components/Button/Button'
+import PageHeader from '../../components/PageHeader/PageHeader'
+import StateMessage, { StateTitle } from '../../components/StateMessage/StateMessage'
+import Button from '../../components/Button/Button'
 
 interface StubPageProps {
   title: string

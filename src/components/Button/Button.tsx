@@ -3,15 +3,23 @@ import { Link } from 'react-router-dom'
 import styles from './Button.module.css'
 import { cx } from '../../utils/cx'
 
-interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> {
-  variant?: 'outline' | 'ghost'
-  /** Если задан, рендерится ссылкой на внутренний маршрут. */
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: 'primary' | 'outline' | 'ghost'
+  block?: boolean
   to?: string
   children: ReactNode
 }
 
-export default function Button({ variant = 'outline', to, className, children, ...rest }: ButtonProps) {
-  const cls = cx(styles.button, styles[variant], className)
+export default function Button({
+  variant = 'outline',
+  block = false,
+  to,
+  className,
+  children,
+  type = 'button',
+  ...rest
+}: ButtonProps) {
+  const cls = cx(styles.button, styles[variant], block && styles.block, className)
   if (to) {
     return (
       <Link to={to} className={cls}>
@@ -20,7 +28,7 @@ export default function Button({ variant = 'outline', to, className, children, .
     )
   }
   return (
-    <button type="button" className={cls} {...rest}>
+    <button type={type} className={cls} {...rest}>
       {children}
     </button>
   )

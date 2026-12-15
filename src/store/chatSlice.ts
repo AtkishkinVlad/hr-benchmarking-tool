@@ -1,16 +1,20 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
 import type { PayloadAction } from '@reduxjs/toolkit'
 import {
-  expandMessage,
+  findAnswerAfter,
+  makeAssistant,
   makeErrorAssistant,
   makePendingAssistant,
   makeUserMessage,
-  normalizeMessagePair,
+  normalizeMessages,
+  normalizeUserMessage,
 } from '../api/adapters'
 import { getErrorMessage, getErrorStatus } from '../api/client'
 import { conversationsApi } from '../api/conversations'
+import type { ApiMessage } from '../api/types'
 import type { AssistantChatMessage, ChatMessage, UserChatMessage } from '../types/chat'
 import { createConversation, fetchConversations, touchConversation } from './conversationsSlice'
+import { sessionEnded } from './session'
 
 export interface FetchError {
   status: number | null
@@ -50,7 +54,7 @@ export const fetchConversation = createAsyncThunk<
     try {
       const data = await conversationsApi.get(conversationId)
       if (data.title) dispatch(touchConversation({ id: conversationId, title: data.title }))
-      return { id: conversationId, messages: data.messages.flatMap(expandMessage) }
+      return { id: conversationId, messages: normalizeMessages(data.messages) }
     } catch (e) {
       return rejectWithValue({ status: getErrorStatus(e), message: getErrorMessage(e) })
     }
@@ -61,17 +65,47 @@ export const fetchConversation = createAsyncThunk<
   },
 )
 
+const POLL_INTERVAL_MS = 1500
+const ANSWER_TIMEOUT_MS = 180000
+const MAX_POLL_FAILURES = 3
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
+async function waitForAnswer(
+  conversationId: string,
+  userMessageId: number,
+  isActive: () => boolean,
+): Promise<{ answer: ApiMessage; title: string }> {
+  const deadline = Date.now() + ANSWER_TIMEOUT_MS
+  let failures = 0
+  while (Date.now() < deadline) {
+    await sleep(POLL_INTERVAL_MS)
+    if (!isActive()) throw new Error('Сессия завершена')
+    try {
+      const detail = await conversationsApi.get(conversationId)
+      failures = 0
+      const answer = findAnswerAfter(detail.messages, userMessageId)
+      if (answer) return { answer, title: detail.title }
+    } catch (e) {
+      const status = getErrorStatus(e)
+      if ((status !== null && status < 500) || ++failures >= MAX_POLL_FAILURES) throw e
+    }
+  }
+  throw new Error('Ответ не получен вовремя')
+}
+
 export const sendQuestion = createAsyncThunk<
   { user: UserChatMessage; assistant: AssistantChatMessage },
   SendQuestionArg,
   { rejectValue: string }
->('chat/sendQuestion', async ({ conversationId, question }, { dispatch, rejectWithValue }) => {
+>('chat/sendQuestion', async ({ conversationId, question }, { dispatch, getState, rejectWithValue }) => {
   try {
-    const data = await conversationsApi.sendMessage(conversationId, question)
-    const result = normalizeMessagePair(data)
+    const sent = await conversationsApi.sendMessage(conversationId, question)
     dispatch(touchConversation({ id: conversationId, fallbackTitle: question, updatedAt: new Date().toISOString() }))
+    const isActive = () => (getState() as { auth: { status: string } }).auth.status === 'authenticated'
+    const { answer } = await waitForAnswer(conversationId, sent.id, isActive)
     void dispatch(fetchConversations())
-    return result
+    return { user: normalizeUserMessage(sent), assistant: makeAssistant(answer, question) }
   } catch (e) {
     return rejectWithValue(getErrorMessage(e))
   }
@@ -128,6 +162,7 @@ const slice = createSlice({
   },
   extraReducers: (builder) => {
     builder
+      .addCase(sessionEnded, () => initialState)
       .addCase(createConversation.fulfilled, (state, { payload }) => {
         state.byId[payload.id] = { ...emptyEntry(), status: 'succeeded' }
       })

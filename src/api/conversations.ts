@@ -1,8 +1,6 @@
 import { api } from './client'
 import type { ApiConversation, ApiConversationDetail, ApiMessage } from './types'
 
-const ANALYSIS_TIMEOUT = 180000
-
 export const conversationsApi = {
   list: () => api.get<ApiConversation[]>('/conversations').then((r) => r.data),
 
@@ -13,11 +11,7 @@ export const conversationsApi = {
 
   sendMessage: (conversationId: string, question: string) =>
     api
-      .post<ApiMessage>(
-        `/conversations/${encodeURIComponent(conversationId)}/messages`,
-        { question },
-        { timeout: ANALYSIS_TIMEOUT },
-      )
+      .post<ApiMessage>(`/conversations/${encodeURIComponent(conversationId)}/messages`, { question })
       .then((r) => r.data),
 
   setSaved: (messageId: string, isSaved: boolean) =>

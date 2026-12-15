@@ -36,7 +36,6 @@ function toPlainText(m: AssistantChatMessage): string {
   return blocks.filter(Boolean).join('\n\n')
 }
 
-// Навигация только по внутренним путям приложения.
 const isInternalPath = (to: string) => to.startsWith('/') && !to.startsWith('//')
 
 function Author() {
@@ -98,7 +97,6 @@ export default function AssistantMessage({ message, busy, onAsk, onRetry, onTogg
     )
   }
 
-  // В состояниях «мало данных» и предупреждения действия — полноценные кнопки, а не ссылки.
   const asButtons = message.status === 'insufficient_data' || message.notice?.kind === 'warning'
 
   const runAction = (action: MessageAction) => {

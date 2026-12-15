@@ -12,6 +12,10 @@
 .scrim {
   display: none;
 }
+.splash {
+  display: flex;
+  height: 100%;
+}
 
 @media (max-width: 900px) {
   .scrim {

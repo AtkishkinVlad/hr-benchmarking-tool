@@ -10,6 +10,7 @@ export interface MockRequest {
   method: string
   path: string
   body: unknown
+  token: string | null
 }
 
 export interface MockResult {
@@ -18,9 +19,58 @@ export interface MockResult {
   delay: number
 }
 
+type StoredMessage = ApiMessage & { readyAt?: number }
+
 interface StoredConversation {
-  meta: Required<Pick<ApiConversation, 'id' | 'title' | 'created_at' | 'updated_at'>>
-  messages: ApiMessage[]
+  meta: ApiConversation
+  messages: StoredMessage[]
+}
+
+const ANSWER_DELAY_MS = 2500
+
+interface MockUser {
+  email: string
+  password: string
+  role: 'user' | 'admin' | 'premium_admin'
+}
+
+const MIN_PASSWORD_LENGTH = 15
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+const users = new Map<string, MockUser>()
+const revokedTokens = new Set<string>()
+let tokenSeq = 0
+
+function seedUsers() {
+  users.clear()
+  const items: MockUser[] = [
+    { email: 'admin@example.com', password: 'mock-admin-password', role: 'premium_admin' },
+    { email: 'employee@company.ru', password: 'mock-employee-password', role: 'user' },
+    { email: 'manager@company.ru', password: 'mock-manager-password', role: 'user' },
+  ]
+  items.forEach((u) => users.set(u.email, u))
+}
+
+// Как в openapi.json: UserProfile = { id, email, created_at }. Поле role — расширение для демо интерфейса администратора
+const toApiUser = (u: MockUser) => ({
+  id: [...users.keys()].indexOf(u.email) + 1,
+  email: u.email,
+  created_at: '2026-01-01T00:00:00Z',
+  role: u.role,
+  is_admin: u.role !== 'user',
+})
+
+function userByToken(token: string | null): MockUser | null {
+  if (!token || revokedTokens.has(token) || !token.startsWith('mock-token:')) return null
+  return users.get(token.split(':')[1] ?? '') ?? null
+}
+
+function readCredentials(body: unknown): { email: string; password: string } {
+  const b = (body ?? {}) as { email?: unknown; password?: unknown }
+  return {
+    email: typeof b.email === 'string' ? b.email.trim().toLowerCase() : '',
+    password: typeof b.password === 'string' ? b.password : '',
+  }
 }
 
 const conversations = new Map<string, StoredConversation>()
@@ -38,20 +88,41 @@ function at(dayOffset: number, hour: number): string {
 
 const truncate = (s: string, n = 60) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s)
 
-function addMessage(
+function addExchange(
   conv: StoredConversation,
   question: string,
   createdAt: string,
   analysis: ApiAnalysis = analyzeOrFallback(question),
-): ApiMessage {
-  const message: ApiMessage = { id: String(++msgSeq), question, analysis, is_saved: false, created_at: createdAt }
-  conv.messages.push(message)
+  answerDelay = 0,
+): StoredMessage {
+  const base = { conversation_id: Number(conv.meta.id), created_at: createdAt }
+  const user: StoredMessage = { ...base, id: ++msgSeq, role: 'user', content: question }
+  const { text, ...resultData } = analysis
+  const assistant: StoredMessage = {
+    ...base,
+    id: ++msgSeq,
+    role: 'assistant',
+    content: text ?? '',
+    analysis_plan: null,
+    result_data: resultData,
+    is_saved: false,
+    readyAt: answerDelay ? Date.now() + answerDelay : undefined,
+  }
+  conv.messages.push(user, assistant)
   conv.meta.updated_at = createdAt
-  return message
+  return user
+}
+
+function visibleMessages(conv: StoredConversation): ApiMessage[] {
+  const now = Date.now()
+  return conv.messages
+    .filter((m) => !m.readyAt || m.readyAt <= now)
+    .map(({ readyAt: _readyAt, ...m }) => m)
 }
 
 function seed() {
   seeded = true
+  seedUsers()
   const items: Array<{ title: string; day: number; hour: number; questions: string[] }> = [
     {
       title: 'Текучесть: факт и план',
@@ -74,23 +145,69 @@ function seed() {
     { title: 'Что изменилось за июль', day: 5, hour: 12, questions: ['Что изменилось за июль?'] },
   ]
   for (const it of [...items].reverse()) {
-    const id = String(++convSeq)
+    const id = ++convSeq
     const created = at(it.day, it.hour)
     const conv: StoredConversation = {
       meta: { id, title: it.title, created_at: created, updated_at: created },
       messages: [],
     }
-    conversations.set(id, conv)
-    it.questions.forEach((q, i) => addMessage(conv, q, at(it.day, it.hour + i)))
+    conversations.set(String(id), conv)
+    it.questions.forEach((q, i) => addExchange(conv, q, at(it.day, it.hour + i)))
   }
 }
 
 const json = (status: number, data: unknown, delay = 250): MockResult => ({ status, data, delay })
 const notFound = (what: string) => json(404, { detail: `${what} не найден` }, 200)
 
-export function handleMockRequest({ method, path, body }: MockRequest): MockResult {
+export function handleMockRequest({ method, path, body, token }: MockRequest): MockResult {
   if (!seeded) seed()
   const url = path.split('?')[0].replace(/\/+$/, '')
+  if (url === '/auth/login' && method === 'POST') {
+    const { email, password } = readCredentials(body)
+    const user = users.get(email)
+    if (!user || user.password !== password) return json(401, { detail: 'Неверная почта или пароль' }, 500)
+    return json(
+      200,
+      { access_token: `mock-token:${user.email}:${++tokenSeq}`, token_type: 'bearer', expires_in: 86400 },
+      500,
+    )
+  }
+
+  const me = userByToken(token)
+  if (!me) return json(401, { detail: 'Not authenticated' }, 150)
+
+  if (url === '/auth/me' && method === 'GET') return json(200, toApiUser(me), 150)
+  if (url === '/auth/logout' && method === 'POST') {
+    if (token) revokedTokens.add(token)
+    return json(204, null, 100)
+  }
+
+  // Управление пользователями — предполагаемый контракт (в описании бэка этих методов нет), только для администраторов
+  if (url === '/users' || url === '/users/admin' || url === '/users/password') {
+    if (method !== 'POST') return notFound('Маршрут')
+    if (me.role === 'user') return json(403, { detail: 'Forbidden' }, 150)
+    const { email, password } = readCredentials(body)
+    if (!EMAIL_RE.test(email)) return json(422, { detail: 'Некорректная почта' }, 150)
+
+    if (url === '/users') {
+      if (password.length < MIN_PASSWORD_LENGTH) return json(422, { detail: 'Пароль короче 15 символов' }, 150)
+      if (users.has(email)) return json(409, { detail: 'Пользователь уже существует' }, 400)
+      const created: MockUser = { email, password, role: 'user' }
+      users.set(email, created)
+      return json(201, toApiUser(created), 600)
+    }
+
+    const target = users.get(email)
+    if (!target) return notFound('Пользователь')
+    if (url === '/users/admin') {
+      if (target.role !== 'user') return json(409, { detail: 'Уже администратор' }, 300)
+      target.role = 'admin'
+      return json(200, toApiUser(target), 400)
+    }
+    if (password.length < MIN_PASSWORD_LENGTH) return json(422, { detail: 'Пароль короче 15 символов' }, 150)
+    target.password = password
+    return json(200, toApiUser(target), 500)
+  }
 
   if (url === '/conversations') {
     if (method === 'GET') {
@@ -101,16 +218,17 @@ export function handleMockRequest({ method, path, body }: MockRequest): MockResu
     }
     if (method === 'POST') {
       const now = new Date().toISOString()
-      const id = String(++convSeq)
-      conversations.set(id, { meta: { id, title: '', created_at: now, updated_at: now }, messages: [] })
-      return json(201, { id, title: '', created_at: now, updated_at: now })
+      const id = ++convSeq
+      const meta = { id, title: '', created_at: now, updated_at: now }
+      conversations.set(String(id), { meta, messages: [] })
+      return json(201, meta)
     }
   }
 
   const conv = /^\/conversations\/([^/]+)$/.exec(url)
   if (conv && method === 'GET') {
     const found = conversations.get(decodeURIComponent(conv[1]))
-    return found ? json(200, { ...found.meta, messages: found.messages }) : notFound('Диалог')
+    return found ? json(200, { ...found.meta, messages: visibleMessages(found) }, 150) : notFound('Диалог')
   }
 
   const send = /^\/conversations\/([^/]+)\/messages$/.exec(url)
@@ -121,18 +239,25 @@ export function handleMockRequest({ method, path, body }: MockRequest): MockResu
     if (typeof question !== 'string' || !question.trim()) return json(422, { detail: 'Пустой вопрос' }, 100)
 
     const text = question.trim()
-    if (analyze(text) === 'fail' && !failedOnce.has(text)) {
-      failedOnce.add(text)
-      return json(500, { detail: 'Мок: имитация сбоя анализа' }, 700)
+    if (/истеч/i.test(text)) {
+      if (token) revokedTokens.add(token)
+      return json(401, { detail: 'Session expired' }, 300)
     }
-    const message = addMessage(found, text, new Date().toISOString())
+    const now = new Date().toISOString()
+    const failing = analyze(text) === 'fail' && !failedOnce.has(text)
+    if (failing) failedOnce.add(text)
+    const analysis: ApiAnalysis | undefined = failing
+      ? { status: 'error', text: 'Мок: имитация сбоя анализа' }
+      : undefined
+    const message = addExchange(found, text, now, analysis, ANSWER_DELAY_MS)
     if (!found.meta.title) found.meta.title = truncate(text)
-    return json(200, message, 900)
+    const { readyAt: _readyAt, ...question202 } = message
+    return json(202, question202, 300)
   }
 
   const msg = /^\/messages\/([^/]+)$/.exec(url)
   if (msg && method === 'PATCH') {
-    const id = decodeURIComponent(msg[1])
+    const id = Number(decodeURIComponent(msg[1]))
     for (const c of conversations.values()) {
       const m = c.messages.find((x) => x.id === id)
       if (m) {
@@ -145,15 +270,15 @@ export function handleMockRequest({ method, path, body }: MockRequest): MockResu
 
   if (url === '/enterprises' && method === 'GET') {
     return json(200, [
-      { id: 'north', name: 'Север' },
-      { id: 'south', name: 'Юг' },
-      { id: 'west', name: 'Запад' },
+      { id: 1, name: 'Север' },
+      { id: 2, name: 'Юг' },
+      { id: 3, name: 'Запад' },
     ])
   }
   if (url === '/metrics' && method === 'GET') {
     return json(200, [
-      { id: 'turnover', name: 'Текучесть', unit: '%' },
-      { id: 'headcount', name: 'Численность', unit: 'чел.' },
+      { code: 'turnover', name: 'Текучесть', unit: '%' },
+      { code: 'headcount', name: 'Численность', unit: 'чел.' },
     ])
   }
 
@@ -163,6 +288,9 @@ export function handleMockRequest({ method, path, body }: MockRequest): MockResu
 export function resetMockState() {
   conversations.clear()
   failedOnce.clear()
+  users.clear()
+  revokedTokens.clear()
+  tokenSeq = 0
   seeded = false
   convSeq = 0
   msgSeq = 0

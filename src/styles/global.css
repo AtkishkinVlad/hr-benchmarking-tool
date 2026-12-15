@@ -21,6 +21,12 @@
 
   --ok: #1f7a4d;
   --danger: #c0392b;
+  --danger-fg: #b8241f;
+  --danger-bg: #fff1f0;
+  --ok-bg: #eaf6ef;
+  --on-accent: #23252b;
+  --bg-field: #f7f8fa;
+  --text-disabled: #9a9da7;
   --info-bg: #eaf2fe;
   --info-fg: #2f5fc4;
   --warn-bg: #fff7e0;

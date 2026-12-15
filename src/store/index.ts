@@ -1,10 +1,11 @@
 import { configureStore } from '@reduxjs/toolkit'
+import auth from './authSlice'
 import chat from './chatSlice'
 import conversations from './conversationsSlice'
 import ui from './uiSlice'
 
 export const store = configureStore({
-  reducer: { conversations, chat, ui },
+  reducer: { auth, conversations, chat, ui },
 })
 
 export type AppStore = typeof store

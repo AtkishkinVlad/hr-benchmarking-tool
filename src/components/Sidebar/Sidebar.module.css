@@ -7,14 +7,12 @@
   padding: 24px 16px 16px;
   background: var(--bg-sidebar);
 }
-
 .brand {
   margin-bottom: 18px;
   font-size: 18px;
   line-height: 26px;
   font-weight: 700;
 }
-
 .newButton {
   display: flex;
   align-items: center;
@@ -28,17 +26,14 @@
   font-weight: 600;
   transition: background 0.15s;
 }
-
 .newButton:hover {
   background: var(--accent-hover);
 }
-
 .navLinks {
   padding-top: 12px;
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
 }
-
 .navLink {
   display: flex;
   align-items: center;
@@ -47,57 +42,15 @@
   border-radius: 8px;
   font-weight: 500;
 }
-
 .navLink:hover {
   background: var(--bg-hover);
 }
-
 .active,
 .active:hover {
   background: var(--accent-soft);
   color: var(--accent-text);
 }
 
-.caption {
-  padding: 10px 12px;
-  font-size: 12px;
-  color: var(--text-3);
-}
-
-.account {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 10px 12px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  text-align: left;
-}
-
-.account:hover {
-  background: var(--bg-hover);
-}
-
-.avatar {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.accountName {
-  font-size: 13px;
-  font-weight: 500;
-}
-
-/* На узких экранах сайдбар выезжает поверх контента. */
 @media (max-width: 900px) {
   .sidebar {
     position: fixed;
@@ -107,7 +60,6 @@
     transition: transform 0.2s ease;
     box-shadow: 4px 0 24px rgba(0, 0, 0, 0.08);
   }
-
   .open {
     transform: none;
   }

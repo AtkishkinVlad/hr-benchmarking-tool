@@ -2,7 +2,6 @@
   display: flex;
   justify-content: flex-end;
 }
-
 .bubble {
   max-width: 81%;
   padding: 14px 16px;

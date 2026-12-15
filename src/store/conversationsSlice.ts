@@ -4,6 +4,7 @@ import { normalizeConversation } from '../api/adapters'
 import { getErrorMessage } from '../api/client'
 import { conversationsApi } from '../api/conversations'
 import type { Conversation } from '../types/chat'
+import { sessionEnded } from './session'
 
 export interface ConversationsState {
   items: Conversation[]
@@ -63,6 +64,7 @@ const slice = createSlice({
   },
   extraReducers: (builder) => {
     builder
+      .addCase(sessionEnded, () => initialState)
       .addCase(fetchConversations.pending, (state) => {
         if (state.status !== 'succeeded') state.status = 'loading'
         state.error = null

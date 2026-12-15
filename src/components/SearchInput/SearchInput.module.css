@@ -10,11 +10,9 @@
   background: var(--bg);
   color: var(--text-3);
 }
-
 .search:focus-within {
   border-color: var(--accent);
 }
-
 .search input {
   flex: 1;
   min-width: 0;

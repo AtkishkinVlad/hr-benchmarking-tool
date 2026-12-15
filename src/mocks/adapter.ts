@@ -12,10 +12,12 @@ export async function mockAdapter(config: InternalAxiosRequestConfig): Promise<A
     } catch { }
   }
 
+  const authorization = config.headers?.Authorization
   const result = handleMockRequest({
     method: (config.method ?? 'get').toUpperCase(),
     path: config.url ?? '',
     body,
+    token: typeof authorization === 'string' && authorization.startsWith('Bearer ') ? authorization.slice(7) : null,
   })
   await sleep(result.delay)
 

@@ -45,7 +45,7 @@ export interface ApiAction {
 }
 
 export interface ApiAnalysis {
-  status?: 'ok' | 'insufficient_data' | 'error'
+  status?: 'ok' | 'completed' | 'insufficient_data' | 'error'
   context?: { period?: string; enterprises?: string[] }
   title?: string
   text?: string
@@ -56,20 +56,37 @@ export interface ApiAnalysis {
 }
 
 export interface ApiMessage {
-  id: string | number
-  question: string
-  analysis?: ApiAnalysis
+  id: number
+  conversation_id: number
+  role: 'user' | 'assistant'
+  content: string
+  analysis_plan?: Record<string, unknown> | null
+  result_data?: ApiAnalysis | null
+  created_at: string
   is_saved?: boolean
-  created_at?: string
 }
 
 export interface ApiConversation {
-  id: string | number
-  title?: string
-  created_at?: string
-  updated_at?: string
+  id: number
+  title: string
+  created_at: string
+  updated_at: string
 }
 
 export interface ApiConversationDetail extends ApiConversation {
   messages: ApiMessage[]
+}
+
+export interface ApiLoginResponse {
+  access_token: string
+  token_type?: 'bearer'
+  expires_in: number
+}
+
+export interface ApiUser {
+  id: number
+  email: string
+  created_at: string
+  is_admin?: boolean
+  role?: string
 }

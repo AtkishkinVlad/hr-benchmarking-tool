@@ -1,0 +1,20 @@
+.alert {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.alert > svg {
+  flex: none;
+}
+.error {
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+}
+.success {
+  background: var(--ok-bg);
+  color: var(--ok);
+}

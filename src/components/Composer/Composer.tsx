@@ -13,7 +13,6 @@ interface ComposerProps {
   onSubmit: AskFn
   busy: boolean
   error: string | null
-  /** При смене значения поле получает фокус (открытие/смена диалога). */
   focusKey: string
 }
 
@@ -22,7 +21,6 @@ export default function Composer({ onSubmit, busy, error, focusKey }: ComposerPr
   const draft = useAppSelector((s) => s.chat.draft)
   const ref = useRef<HTMLTextAreaElement>(null)
 
-  // Автовысота поля до MAX_HEIGHT.
   useEffect(() => {
     const el = ref.current
     if (!el) return

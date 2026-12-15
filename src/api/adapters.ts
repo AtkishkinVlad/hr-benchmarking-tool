@@ -12,9 +12,12 @@ import type {
   ApiAnalysis,
   ApiChart,
   ApiConversation,
+  ApiLoginResponse,
   ApiMessage,
   ApiTable,
+  ApiUser,
 } from './types'
+import type { AuthUser } from '../types/auth'
 
 function normalizeChart(c: ApiChart | undefined): ChartData | null {
   if (!c || (c.type && c.type !== 'bar') || c.series.length === 0 || c.categories.length === 0) return null
@@ -33,6 +36,29 @@ export function normalizeConversation(raw: ApiConversation): Conversation {
     updatedAt: raw.updated_at ?? raw.created_at ?? null,
     isNew: false,
   }
+}
+
+const ADMIN_ROLES = new Set(['admin', 'superadmin', 'premium_admin'])
+const ROLE_LABELS: Record<string, string> = {
+  user: 'Пользователь',
+  admin: 'Администратор',
+  superadmin: 'Премиум-администратор',
+  premium_admin: 'Премиум-администратор',
+}
+
+export function normalizeUser(raw: ApiUser): AuthUser {
+  const role = raw.role?.toLowerCase() ?? ''
+  const isAdmin = raw.is_admin ?? ADMIN_ROLES.has(role)
+  return {
+    id: String(raw.id),
+    email: raw.email,
+    isAdmin,
+    roleLabel: ROLE_LABELS[role] ?? (isAdmin ? 'Администратор' : 'Пользователь'),
+  }
+}
+
+export function extractToken(raw: ApiLoginResponse): string | null {
+  return raw.access_token || null
 }
 
 function buildMeta(ctx: ApiAnalysis['context']): string {
@@ -86,36 +112,59 @@ export function makeUserMessage(id: string, text: string, createdAt: string | nu
   return { id, role: 'user', text, createdAt }
 }
 
-function makeAssistant(raw: ApiMessage): AssistantChatMessage {
-  const a = raw.analysis
+export function makeAssistant(raw: ApiMessage, question: string | null): AssistantChatMessage {
+  const a = raw.result_data ?? undefined
   const apiId = String(raw.id)
-  if (!a || a.status === 'error') {
-    return { ...makeErrorAssistant(apiId, raw.question, null), apiId, createdAt: raw.created_at ?? null }
+  const text = raw.content || a?.text || ''
+  if (a?.status === 'error' || (!a && !text)) {
+    return { ...makeErrorAssistant(apiId, question ?? '', null), apiId, createdAt: raw.created_at }
   }
   return {
-    ...baseAssistant(apiId, a.status === 'insufficient_data' ? 'insufficient_data' : 'ok'),
+    ...baseAssistant(apiId, a?.status === 'insufficient_data' ? 'insufficient_data' : 'ok'),
     apiId,
-    meta: buildMeta(a.context),
-    title: a.title ?? null,
-    text: a.text ?? '',
-    table: normalizeTable(a.table),
-    chart: normalizeChart(a.chart),
-    notice: a.notice ? { kind: a.notice.kind, text: a.notice.text } : null,
-    actions: (a.actions ?? []).map(normalizeAction).filter((x): x is MessageAction => x !== null),
+    meta: buildMeta(a?.context),
+    title: a?.title ?? null,
+    text,
+    table: normalizeTable(a?.table),
+    chart: normalizeChart(a?.chart),
+    notice: a?.notice ? { kind: a.notice.kind, text: a.notice.text } : null,
+    actions: (a?.actions ?? []).map(normalizeAction).filter((x): x is MessageAction => x !== null),
     isSaved: Boolean(raw.is_saved),
-    question: raw.question,
-    createdAt: raw.created_at ?? null,
+    question,
+    createdAt: raw.created_at,
   }
 }
 
-export function normalizeMessagePair(raw: ApiMessage): { user: UserChatMessage; assistant: AssistantChatMessage } {
-  return {
-    user: makeUserMessage(`${raw.id}:q`, raw.question, raw.created_at ?? null),
-    assistant: makeAssistant(raw),
-  }
+export function normalizeUserMessage(raw: ApiMessage): UserChatMessage {
+  return makeUserMessage(String(raw.id), raw.content, raw.created_at)
 }
 
-export function expandMessage(raw: ApiMessage): ChatMessage[] {
-  const { user, assistant } = normalizeMessagePair(raw)
-  return [user, assistant]
+export function normalizeMessages(list: ApiMessage[]): ChatMessage[] {
+  const out: ChatMessage[] = []
+  let lastQuestion: ApiMessage | null = null
+  let answered = true
+  const closeUnanswered = () => {
+    if (lastQuestion && !answered) {
+      out.push({ ...makeErrorAssistant(`${lastQuestion.id}:a`, lastQuestion.content, null), createdAt: lastQuestion.created_at })
+    }
+  }
+  for (const m of list) {
+    if (m.role === 'user') {
+      closeUnanswered()
+      out.push(normalizeUserMessage(m))
+      lastQuestion = m
+      answered = false
+    } else {
+      out.push(makeAssistant(m, lastQuestion?.content ?? null))
+      answered = true
+    }
+   }
+  closeUnanswered()
+  return out
+ }
+
+export function findAnswerAfter(list: ApiMessage[], userMessageId: number | string): ApiMessage | null {
+  const i = list.findIndex((m) => String(m.id) === String(userMessageId))
+  if (i < 0) return null
+  return list.slice(i + 1).find((m) => m.role === 'assistant') ?? null
 }

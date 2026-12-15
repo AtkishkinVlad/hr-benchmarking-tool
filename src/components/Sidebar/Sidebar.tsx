@@ -1,10 +1,12 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import { setDraft } from '../../store/chatSlice'
+import { selectIsAdmin } from '../../store/authSlice'
 import { setQuery } from '../../store/conversationsSlice'
 import { useAppDispatch, useAppSelector } from '../../store/hooks'
 import { closeSidebar } from '../../store/uiSlice'
 import { cx } from '../../utils/cx'
-import { BarChartIcon, DatabaseIcon, PlusIcon } from '../icons'
+import AccountMenu from '../AccountMenu/AccountMenu'
+import { BarChartIcon, DatabaseIcon, MenuIcon, PlusIcon } from '../icons'
 import styles from './Sidebar.module.css'
 import SearchInput from '../SearchInput/SearchInput'
 import HistoryList from '../HistoryList/HistoryList'
@@ -13,6 +15,7 @@ export default function Sidebar() {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
   const open = useAppSelector((s) => s.ui.sidebarOpen)
+  const isAdmin = useAppSelector(selectIsAdmin)
 
   const newDialog = () => {
     dispatch(setDraft(''))
@@ -44,7 +47,13 @@ export default function Sidebar() {
           <BarChartIcon />
           Дашборды
         </NavLink>
-        <div className={styles.caption}>Анализ агрегированных данных</div>
+        {isAdmin && (
+          <NavLink to="/users" className={navClass}>
+            <MenuIcon />
+            Пользователи
+          </NavLink>
+        )}
+        <AccountMenu />
       </div>
       <button type="button" className={styles.account} title="Аккаунт" aria-label="Аккаунт">
         <span className={styles.avatar}>HR</span>

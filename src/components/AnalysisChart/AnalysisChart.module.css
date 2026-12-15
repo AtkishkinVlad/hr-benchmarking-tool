@@ -10,13 +10,11 @@
   border-radius: 12px;
   font-variant-numeric: tabular-nums;
 }
-
 .title {
   margin-bottom: 20px;
   font-size: 14px;
   font-weight: 500;
 }
-
 .legend {
   display: flex;
   flex-wrap: wrap;
@@ -27,74 +25,60 @@
   font-size: 12px;
   color: var(--text-2);
 }
-
 .legend li {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-
 .swatch {
   width: 12px;
   height: 12px;
   border-radius: 4px;
 }
-
-/* Три колонки: подпись категории | область столбцов | значения. Строки — «прозрачные» обёртки. */
 .grid {
   display: grid;
   grid-template-columns: var(--label-w) minmax(0, 1fr) var(--value-w);
   column-gap: 16px;
 }
-
 .row {
   display: contents;
 }
-
 .row > * {
   padding-block: 6px;
 }
-
 .label {
   align-self: center;
   font-size: 14px;
   overflow-wrap: anywhere;
 }
-
 .lanes {
   min-width: 0;
 }
-
 .lane {
   position: relative;
   display: flex;
   align-items: center;
   height: var(--lane-h);
 }
-
 .bar {
   display: block;
   height: var(--bar-h);
   border-radius: 4px;
 }
-
 .values {
   padding-left: 8px;
   font-size: 12px;
   color: var(--text-2);
   white-space: nowrap;
 }
-
 .axisRow {
   display: contents;
 }
-
 .axis {
   position: relative;
   height: 20px;
   margin-top: 4px;
 }
-
 .tick {
   position: absolute;
   top: 0;
@@ -102,20 +86,15 @@
   font-size: 12px;
   color: var(--text-2);
 }
-
-/* Цвета серий: 1-я — акцент, 2-я — нейтральная серая, дальше — спокойные дополнительные. */
 .s0 {
   background: var(--accent);
 }
-
 .s1 {
   background: #c9ccd3;
 }
-
 .s2 {
   background: #7d9bd6;
 }
-
 .s3 {
   background: #6dbb97;
 }

@@ -11,23 +11,33 @@
   font-weight: 500;
   transition: background 0.15s, border-color 0.15s;
 }
-
 .button:disabled {
   opacity: 0.5;
 }
-
 .outline {
   border-color: var(--border-strong);
 }
-
 .outline:hover:not(:disabled) {
   background: var(--bg-muted);
 }
-
 .ghost {
   padding: 0 4px;
 }
-
 .ghost:hover:not(:disabled) {
   color: var(--accent-text);
+}
+.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.primary:disabled {
+  background: var(--bg-muted);
+  color: var(--text-disabled);
+  opacity: 1;
+}
+.block {
+  width: 100%;
 }

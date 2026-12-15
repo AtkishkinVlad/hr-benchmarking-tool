@@ -5,17 +5,14 @@
   margin: 16px -8px 0;
   padding: 0 8px;
 }
-
 .empty {
   font-size: 13px;
   color: var(--text-3);
   padding-top: 8px;
 }
-
 .group + .group {
   margin-top: 16px;
 }
-
 .label {
   margin-bottom: 8px;
   font-size: 12px;
@@ -24,7 +21,6 @@
   text-transform: uppercase;
   color: var(--text-3);
 }
-
 .item {
   display: block;
   margin-bottom: 4px;
@@ -34,25 +30,21 @@
   line-height: 20px;
   color: var(--text-2);
 }
-
 .item span {
   display: block;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-
 .item:hover {
   background: var(--bg-hover);
 }
-
 .active,
 .active:hover {
   background: var(--accent-soft);
   color: var(--accent-text);
   font-weight: 500;
 }
-
 .skeleton {
   height: 14px;
   margin: 14px 12px;

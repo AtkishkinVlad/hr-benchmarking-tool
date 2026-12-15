@@ -1,0 +1,23 @@
+.title {
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 700;
+}
+.description {
+  margin: 24px 0;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--text-2);
+}
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.note {
+  margin-top: 20px;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  color: var(--text-2);
+}

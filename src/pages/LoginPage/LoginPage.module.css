@@ -1,0 +1,38 @@
+.page {
+  position: relative;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  padding: 16px 16px 72px;
+  background: var(--bg-field);
+}
+.brand {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+.card {
+  width: min(480px, 100%);
+  padding: 40px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg);
+}
+.mock {
+  position: absolute;
+  bottom: 16px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--warn-bg);
+  font-size: 11px;
+  color: var(--warn-fg);
+}
+
+@media (max-width: 520px) {
+  .card {
+    padding: 24px;
+  }
+}
