@@ -58,10 +58,6 @@ export default function Sidebar() {
         )}
         <AccountMenu />
       </div>
-      <button type="button" className={styles.account} title="Аккаунт" aria-label="Аккаунт">
-        <span className={styles.avatar}>HR</span>
-        <span className={styles.accountName}>Аккаунт</span>
-      </button>
     </aside>
   )
 }

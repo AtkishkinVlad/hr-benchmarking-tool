@@ -199,7 +199,7 @@ export function handleMockRequest({ method, path, body, token }: MockRequest): M
     const file = body instanceof FormData ? body.get('file') : null
     if (!(file instanceof Blob)) return json(422, { detail: 'Файл не передан' }, 150)
     const name = (file as File).name ?? ''
-    if (!/\.csv$/i.test(name)) return json(422, { detail: 'Ожидается файл XLSX' }, 300)
+    if (!/\.xlsx$/i.test(name)) return json(422, { detail: 'Ожидается файл XLSX' }, 300)
     // Имя с «bad» имитирует ошибку проверки содержимого, «big» — превышение лимита
     if (/bad/i.test(name)) return json(422, { detail: 'Строка 3: неверный формат даты' }, 900)
     if (/big/i.test(name)) return json(413, { detail: 'Payload Too Large' }, 300)
