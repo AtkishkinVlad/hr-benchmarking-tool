@@ -1,6 +1,6 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import { setDraft } from '../../store/chatSlice'
-import { selectIsAdmin } from '../../store/authSlice'
+import { selectIsAdmin, selectIsPremium } from '../../store/authSlice'
 import { setQuery } from '../../store/conversationsSlice'
 import { useAppDispatch, useAppSelector } from '../../store/hooks'
 import { closeSidebar } from '../../store/uiSlice'
@@ -16,6 +16,7 @@ export default function Sidebar() {
   const navigate = useNavigate()
   const open = useAppSelector((s) => s.ui.sidebarOpen)
   const isAdmin = useAppSelector(selectIsAdmin)
+  const isPremium = useAppSelector(selectIsPremium)
 
   const newDialog = () => {
     dispatch(setDraft(''))
@@ -39,15 +40,17 @@ export default function Sidebar() {
 
       <HistoryList />
       <div className={styles.navLinks}>
-        <NavLink to="/data" className={navClass}>
-          <DatabaseIcon />
-          Данные
-        </NavLink>
+        {isAdmin && (
+          <NavLink to="/data" className={navClass}>
+            <DatabaseIcon />
+            Данные
+          </NavLink>
+        )}
         <NavLink to="/dashboards" className={navClass}>
           <BarChartIcon />
           Дашборды
         </NavLink>
-        {isAdmin && (
+        {isPremium && (
           <NavLink to="/users" className={navClass}>
             <MenuIcon />
             Пользователи

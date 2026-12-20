@@ -116,4 +116,5 @@ const slice = createSlice({
 
 export const { sessionExpired } = slice.actions
 export const selectIsAdmin = (state: { auth: AuthState }): boolean => state.auth.user?.isAdmin ?? false
+export const selectIsPremium = (state: { auth: AuthState }): boolean => state.auth.user?.isPremium ?? false
 export default slice.reducer

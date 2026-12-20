@@ -27,6 +27,8 @@ export default function AccountMenu() {
 
   if (!user) return null
 
+  const caption = user.isAdmin ? user.roleLabel : 'Доступ к данным только у администраторов'
+
   return (
     <div ref={root} className={styles.root}>
       {open && (
@@ -47,7 +49,7 @@ export default function AccountMenu() {
         title="Аккаунт"
         onClick={() => setOpen((o) => !o)}
       >
-        {user.roleLabel}
+        {caption}
       </button>
     </div>
   )

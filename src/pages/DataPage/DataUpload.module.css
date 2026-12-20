@@ -1,0 +1,43 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.template {
+  min-height: 172px;
+}
+.wide {
+  padding: 0 28px;
+}
+.widePrimary {
+  padding: 0 33px;
+}
+.upload {
+  min-height: 330px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.result,
+.note {
+  min-height: 60px;
+}
+.note {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--bg-field);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-2);
+}
+
+@media (max-width: 900px) {
+  .template,
+  .upload {
+    min-height: 0;
+  }
+}

@@ -17,6 +17,7 @@ export interface MockResult {
   status: number
   data: unknown
   delay: number
+  headers?: Record<string, string>
 }
 
 type StoredMessage = ApiMessage & { readyAt?: number }
@@ -45,6 +46,7 @@ function seedUsers() {
   users.clear()
   const items: MockUser[] = [
     { email: 'admin@example.com', password: 'mock-admin-password', role: 'premium_admin' },
+    { email: 'lead@company.ru', password: 'mock-lead-password', role: 'admin' },
     { email: 'employee@company.ru', password: 'mock-employee-password', role: 'user' },
     { email: 'manager@company.ru', password: 'mock-manager-password', role: 'user' },
   ]
@@ -182,10 +184,32 @@ export function handleMockRequest({ method, path, body, token }: MockRequest): M
     return json(204, null, 100)
   }
 
-  // Управление пользователями — предполагаемый контракт (в описании бэка этих методов нет), только для администраторов
+  // Раздел «Данные» — предполагаемый контракт (в openapi.json этих методов нет); только для администраторов
+  if (url === '/data/template' && method === 'GET') {
+    if (me.role === 'user') return json(403, { detail: 'Forbidden' }, 150)
+    return {
+      status: 200,
+      data: 'enterprise,department,period,metric,plan,fact\n',
+      delay: 400,
+      headers: { 'content-disposition': 'attachment; filename="hr_data_template.xlsx"' },
+    }
+  }
+  if (url === '/data/upload' && method === 'POST') {
+    if (me.role === 'user') return json(403, { detail: 'Forbidden' }, 150)
+    const file = body instanceof FormData ? body.get('file') : null
+    if (!(file instanceof Blob)) return json(422, { detail: 'Файл не передан' }, 150)
+    const name = (file as File).name ?? ''
+    if (!/\.csv$/i.test(name)) return json(422, { detail: 'Ожидается файл XLSX' }, 300)
+    // Имя с «bad» имитирует ошибку проверки содержимого, «big» — превышение лимита
+    if (/bad/i.test(name)) return json(422, { detail: 'Строка 3: неверный формат даты' }, 900)
+    if (/big/i.test(name)) return json(413, { detail: 'Payload Too Large' }, 300)
+    return json(200, { status: 'ok' }, 1500)
+  }
+
+  // Управление пользователями — предполагаемый контракт (в описании бэка этих методов нет), только для премиум-администраторов
   if (url === '/users' || url === '/users/admin' || url === '/users/password') {
     if (method !== 'POST') return notFound('Маршрут')
-    if (me.role === 'user') return json(403, { detail: 'Forbidden' }, 150)
+    if (me.role !== 'premium_admin') return json(403, { detail: 'Forbidden' }, 150)
     const { email, password } = readCredentials(body)
     if (!EMAIL_RE.test(email)) return json(422, { detail: 'Некорректная почта' }, 150)
 

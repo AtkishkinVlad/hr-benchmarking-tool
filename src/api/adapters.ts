@@ -38,7 +38,8 @@ export function normalizeConversation(raw: ApiConversation): Conversation {
   }
 }
 
-const ADMIN_ROLES = new Set(['admin', 'superadmin', 'premium_admin'])
+const PREMIUM_ROLES = new Set(['superadmin', 'premium_admin']) //лишнее поменять
+const ADMIN_ROLES = new Set(['admin', ...PREMIUM_ROLES])
 const ROLE_LABELS: Record<string, string> = {
   user: 'Пользователь',
   admin: 'Администратор',
@@ -48,11 +49,13 @@ const ROLE_LABELS: Record<string, string> = {
 
 export function normalizeUser(raw: ApiUser): AuthUser {
   const role = raw.role?.toLowerCase() ?? ''
-  const isAdmin = raw.is_admin ?? ADMIN_ROLES.has(role)
+  const isPremium = PREMIUM_ROLES.has(role)
+  const isAdmin = isPremium || (raw.is_admin ?? ADMIN_ROLES.has(role))
   return {
     id: String(raw.id),
     email: raw.email,
     isAdmin,
+    isPremium,
     roleLabel: ROLE_LABELS[role] ?? (isAdmin ? 'Администратор' : 'Пользователь'),
   }
 }

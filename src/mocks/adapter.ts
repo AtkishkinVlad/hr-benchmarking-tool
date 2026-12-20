@@ -21,11 +21,16 @@ export async function mockAdapter(config: InternalAxiosRequestConfig): Promise<A
   })
   await sleep(result.delay)
 
+  const data =
+    config.responseType === 'blob' && typeof result.data === 'string'
+      ? new Blob([result.data], { type: 'text/xlsx' })
+      : result.data
+
   const response: AxiosResponse = {
-    data: result.data,
+    data: data,
     status: result.status,
     statusText: result.status < 400 ? 'OK' : 'Error',
-    headers: {},
+    headers: result.headers ?? {},
     config,
     request: {},
   }

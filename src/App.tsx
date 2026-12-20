@@ -5,12 +5,13 @@ import SessionExpiredModal from './components/SessionExpiredModal/SessionExpired
 import styles from './App.module.css'
 import Sidebar from './components/Sidebar/Sidebar'
 import StateMessage, { Spinner } from './components/StateMessage/StateMessage'
-import { BarChartIcon, DatabaseIcon } from './components/icons'
+import { BarChartIcon } from './components/icons'
 import LoginPage from './pages/LoginPage/LoginPage'
+import DataPage from './pages/DataPage/DataPage'
 import ChatPage from './pages/ChatPage/ChatPage'
 import StubPage from './pages/StubPage/StubPage'
 import UsersPage from './pages/UsersPage/UsersPage'
-import { restoreSession, selectIsAdmin, sessionExpired } from './store/authSlice'
+import { restoreSession, selectIsPremium, sessionExpired } from './store/authSlice'
 import { fetchConversations } from './store/conversationsSlice'
 import { useAppDispatch, useAppSelector } from './store/hooks'
 import { closeSidebar } from './store/uiSlice'
@@ -44,8 +45,8 @@ function ProtectedLayout() {
    )
  }
 
-function RequireAdmin({ children }: { children: ReactNode }) {
-  return useAppSelector(selectIsAdmin) ? children : <Navigate to="/" replace />
+function RequirePremium({ children }: { children: ReactNode }) {
+  return useAppSelector(selectIsPremium) ? children : <Navigate to="/" replace />
 }
 
 export default function App() {
@@ -79,14 +80,14 @@ export default function App() {
       <Route element={<ProtectedLayout />}>
         <Route path="/" element={<ChatPage />} />
         <Route path="/c/:conversationId" element={<ChatPage />} />
-        <Route path="/data" element={<StubPage title="Данные" icon={<DatabaseIcon size={32} />} />} />
+        <Route path="/data" element={<DataPage />}/>
         <Route path="/dashboards" element={<StubPage title="Дашборды" icon={<BarChartIcon size={32} />} />} />
         <Route
           path="/users"
           element={
-            <RequireAdmin>
+            <RequirePremium>
               <UsersPage />
-            </RequireAdmin>
+            </RequirePremium>
           }
         />
         <Route path="*" element={<Navigate to="/" replace />} />

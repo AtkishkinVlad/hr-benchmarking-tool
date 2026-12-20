@@ -108,3 +108,16 @@ export const MenuIcon = (p: IconProps) => (
     <path d="M4 7h16M4 12h16M4 17h16" />
   </Icon>
 )
+
+export const FileIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M7 3h7l4 4v14H7z" />
+    <path d="M14 3v4h4M9.5 12.5h5M9.5 16h5" />
+  </Icon>
+)
+
+export const UploadIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 14v5h14v-5" />
+  </Icon>
+)
