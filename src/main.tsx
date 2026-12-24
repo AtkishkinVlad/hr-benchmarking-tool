@@ -2,11 +2,16 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Provider } from 'react-redux'
 import { BrowserRouter } from 'react-router-dom'
-import App from './App.tsx'
-import { store } from './store'
-import './styles/global.css'
+import { App } from '@/app'
+import { store } from '@/app/store'
+import { setupMocks } from '@/app/mocks/setup'
+import '@/app/styles/global.css'
 
-createRoot(document.getElementById('root')!).render(
+if (import.meta.env.VITE_USE_MOCKS === 'true') {
+  setupMocks()
+}
+
+createRoot(document.querySelector('#root')!).render(
   <StrictMode>
     <Provider store={store}>
       <BrowserRouter>

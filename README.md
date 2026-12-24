@@ -12,9 +12,9 @@ npm run dev          # /api/v1* проксируется на VITE_PROXY_TARGET 
 npm run build        # tsc -b && vite build
 ```
 
-## Моки (`src/mocks`)
+## Моки (`src/app/mocks`)
 
-Подключаются в `api/client.ts` только при `VITE_USE_MOCKS=true` (режим `dev:mock`, файл `.env.mock`) и не попадают в
+Подключаются в `main.tsx` (`setupMocks`) только при `VITE_USE_MOCKS=true` (режим `dev:mock`, файл `.env.mock`) и не попадают в
 прод-бандл. Подменяется транспорт axios, поэтому интерцепторы, thunk-и и обработка ошибок работают как с настоящим бэком.
 
 Что можно проверить без бэка — зависит от текста вопроса (`scenarios.ts`):
@@ -35,28 +35,37 @@ npm run build        # tsc -b && vite build
 
 ## Структура
 
+Проект организован по методологии [Feature-Sliced Design](https://feature-sliced.design). Слои (импорты только сверху вниз):
+`app → pages → widgets → features → entities → shared`. Каждый слайс имеет публичный API через `index.ts`.
+Импорты — через алиас `@/` (указывает на `src/`). Проверка границ слоёв: `npm run check:fsd`.
+
 ```
 src/
-  api/          axios-клиент, эндпоинты, DTO бэка (types.ts) и их перевод в модели UI (adapters.ts)
-  store/        Redux: conversations (история, поиск), chat (сообщения, отправка, сохранение), ui (сайдбар)
-  mocks/        моки для UI/UX тестов
-  components/   компоненты
-  pages/        ChatPage, StubPage («Данные» и «Дашборды» — заглушки «в разработке»)
-  hooks/        useAsk — отправка вопроса из любого места чата
-  utils/        группировка истории по дням, даты, буфер обмена
-  types/        модели UI
+  app/          вход приложения: App (роутинг, ProtectedLayout), сборка store, глобальные стили, моки
+  pages/        страницы по роутам: Login, Chat, Data, Users, Stub
+  widgets/      крупные блоки интерфейса: sidebar (сайдбар, история, поиск, меню аккаунта),
+                chat (сообщения, таблицы, графики, приветственный экран)
+  features/     пользовательские сценарии: login, ask-question (Composer, useAsk), session-expired
+  entities/     домен: user (сессия, роли, API auth/users), conversation (история, чат, сообщения,
+                API диалогов/данных, адаптеры DTO → модели UI)
+  shared/       переиспользуемый код без бизнес-логики:
+    ui/         UI-kit (Button, Card, TextField, FormAlert, Notice, StateMessage, PageHeader, иконки)
+    api/        axios-клиент, хранение токена, DTO бэка
+    lib/        утилиты (даты, буфер обмена, скачивание, генерация паролей, валидация, xlsx)
+    lib/redux/  typed hooks (useAppDispatch/useAppSelector), session/ended, ui-слайс (сайдбар)
+    config/     доступ к env
 ```
 
 ## Авторизация
 
 Вход по почте и паролю: `POST /auth/login` отдаёт токен, дальше он уходит в `Authorization: Bearer …` (сессия 24 часа),
-+профиль берётся из `GET /auth/me`, выход — `POST /auth/logout`. Токен хранится в `localStorage` (`api/auth.ts`).
++профиль берётся из `GET /auth/me`, выход — `POST /auth/logout`. Токен хранится в `localStorage` (`shared/api/token.ts`).
 
 - **Старт**: есть токен — `GET /auth/me`, иначе сразу страница `/login`.
-- **401 во время работы**: `api/client.ts` шлёт событие `auth:unauthorized`, `App.tsx` включает окно «Сессия истекла», кнопка «Войти» ведёт на `/login`.
+- **401 во время работы**: `shared/api/client.ts` шлёт событие `auth:unauthorized`, `App.tsx` включает окно «Сессия истекла», кнопка «Войти» ведёт на `/login`.
   401 на самом входе окно не вызывает (`skipAuthEvent`).
 - **Выход и смена пользователя**: действие `session/ended` сбрасывает диалоги и черновик, чтобы данные не попали следующему аккаунту.
-- **Раздел «Пользователи»** виден администраторам. Эндпоинтов для него в описании бэка нет, контракт предположительный (`api/usersApi.ts`).
-- **Данные входа** готовятся в одном месте — `encodeCredentials` в `api/authApi.ts` (сейчас без преобразований).
+- **Раздел «Пользователи»** виден администраторам. Эндпоинтов для него в описании бэка нет, контракт предположительный (`entities/user/api/usersApi.ts`).
+- **Данные входа** готовятся в одном месте — `encodeCredentials` в `entities/user/api/auth.ts` (сейчас без преобразований).
 
 Демо-режим: `admin@example.com` / `mock-admin-password` (создание пользователей — `employee@company.ru` уже занят).
