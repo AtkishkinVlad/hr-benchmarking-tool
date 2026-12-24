@@ -5,8 +5,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 32px;
-  padding: 16px 16px 72px;
+  gap: var(--space-7);
+  padding: var(--space-4) var(--space-4) 72px;
   background: var(--bg-field);
 }
 .brand {
@@ -24,7 +24,7 @@
 .mock {
   position: absolute;
   bottom: 16px;
-  padding: 4px 8px;
+  padding: var(--space-1) var(--space-2);
   border-radius: 6px;
   background: var(--warn-bg);
   font-size: 11px;
@@ -33,6 +33,6 @@
 
 @media (max-width: 520px) {
   .card {
-    padding: 24px;
+    padding: var(--space-6);
   }
 }

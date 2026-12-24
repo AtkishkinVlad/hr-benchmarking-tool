@@ -3,8 +3,12 @@ import { cx } from '@/shared/lib'
 import styles from './AnalysisTable.module.css'
 
 function formatCell(v: CellValue | undefined): string {
-  if (v == null || v === '') {return '—'}
-  if (typeof v === 'number') {return v.toLocaleString('ru-RU')}
+  if (v == null || v === '') {
+    return '—'
+  }
+  if (typeof v === 'number') {
+    return v.toLocaleString('ru-RU')
+  }
   return v
 }
 

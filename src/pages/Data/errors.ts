@@ -1,20 +1,13 @@
-import { getErrorMessage, getErrorStatus } from '@/shared/api/client'
+import { ApiErrors } from '@/shared/api/errors'
 
 export function describeDataError(error: unknown, action: 'template' | 'upload'): string {
-  switch (getErrorStatus(error)) {
-    case 403: {
-      return 'Недостаточно прав: раздел доступен только администраторам.'
-    }
-    case 413: {
-      return 'Файл слишком большой для загрузки.'
-    }
-    case 422: {
-      return `Файл не прошёл проверку: ${getErrorMessage(error)}`
-    }
-    default: {
-      return action === 'template'
-        ? `Не удалось скачать шаблон. ${getErrorMessage(error)}`
-        : `Не удалось обновить данные. ${getErrorMessage(error)}`
-    }
-  }
+  return ApiErrors.describe<string>(error, {
+    forbidden: 'Недостаточно прав: раздел доступен только администраторам.',
+    extra: { 413: 'Файл слишком большой для загрузки.' },
+    unprocessable: (message) => `Файл не прошёл проверку: ${message}`,
+    fallback: (message) =>
+      action === 'template'
+        ? `Не удалось скачать шаблон. ${message}`
+        : `Не удалось обновить данные. ${message}`,
+  })
 }

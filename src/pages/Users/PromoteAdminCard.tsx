@@ -1,43 +1,49 @@
 import { useState } from 'react'
-import type { FormEvent } from 'react'
+import { useForm } from 'react-hook-form'
 import { Button, Card, FormAlert, TextField } from '@/shared/ui'
 import type { ActionError } from '@/entities/user'
 import { isEmail } from '@/shared/lib'
+import { usersApi } from '@/entities/user'
+import { describeUserError } from './errors'
 import styles from './PromoteAdminCard.module.css'
 
-interface PromoteAdminCardProperties {
-  onSubmit: (email: string) => Promise<void>
-  describeError: (error: unknown) => ActionError
-  className?: string
+interface PromoteAdminFormValues {
+  email: string
 }
 
-export default function PromoteAdminCard({ onSubmit, describeError, className }: PromoteAdminCardProperties) {
-  const [email, setEmail] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<ActionError | null>(null)
+/**
+Карточка назначения администратора — самодостаточная (API и тексты внутри).
+*/
+export default function PromoteAdminCard({ className }: { className?: string }) {
+  const [serverError, setServerError] = useState<ActionError | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
 
-  const submit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    if (busy) {return}
-    const target = email.trim()
-    if (!isEmail(target)) {
-      setError({ text: 'Введите корректную почту сотрудника.', field: true })
-      return
-    }
-    setBusy(true)
-    setError(null)
-    setSuccess(null)
+  const {
+    register,
+    handleSubmit,
+    reset: resetForm,
+    formState: { errors },
+  } = useForm<PromoteAdminFormValues>({ defaultValues: { email: '' }, mode: 'onChange' })
+
+  // смена почты сбрасывает результат предыдущей попытки
+  const emailProps = register('email', {
+    validate: (value) => isEmail(value.trim()),
+    onChange: () => {
+      setServerError(null)
+      setSuccess(null)
+    },
+  })
+
+  const submit = handleSubmit(async ({ email: raw }) => {
+    const target = raw.trim()
     try {
-      await onSubmit(target)
+      await usersApi.promote(target).then(() => undefined)
       setSuccess(`Пользователь ${target} назначен администратором.`)
-      setEmail('')
-    } catch (error_) {
-      setError(describeError(error_))
-    } finally {
-      setBusy(false)
+      resetForm({ email: '' })
+    } catch (error) {
+      setServerError(describeUserError(error, 'promote'))
     }
-  }
+  })
 
   return (
     <Card
@@ -49,21 +55,15 @@ export default function PromoteAdminCard({ onSubmit, describeError, className }:
         <TextField
           label="Электронная почта"
           type="email"
-          name="email"
           autoComplete="off"
           placeholder="name@company.ru"
-          value={email}
-          invalid={Boolean(error?.field)}
-          readOnly={busy}
-          onChange={(e) => {
-            setEmail(e.target.value)
-            setError(null)
-            setSuccess(null)
-          }}
+          invalid={Boolean(errors.email) || Boolean(serverError?.field)}
+          {...emailProps}
         />
-        {error && <FormAlert>{error.text}</FormAlert>}
+        {errors.email && !serverError && <FormAlert>Введите корректную почту сотрудника.</FormAlert>}
+        {serverError && <FormAlert>{serverError.text}</FormAlert>}
         {success && <FormAlert kind="success">{success}</FormAlert>}
-        <Button variant="primary" block type="submit" disabled={busy || Boolean(error?.field)}>
+        <Button variant="primary" block type="submit" disabled={Boolean(errors.email)}>
           Сделать админом
         </Button>
       </form>

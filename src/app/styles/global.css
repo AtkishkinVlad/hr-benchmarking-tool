@@ -35,6 +35,26 @@
   --sidebar-w: 252px;
   --column-w: 864px;
   --bp-narrow: 900px;
+
+  /* Шкала отступов (spacing): 4 / 8 / 12 / 16 / 20 / 24 / 32 / 48 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 48px;
+
+  /* Одноразовые цвета модулей — вынесены из CSS-модулей в токены */
+  --chart-1: #7d9bd6;
+  --chart-2: #6dbb97;
+  --chart-3: #c9ccd3;
+  --skeleton-line: #ececee;
+  --skeleton-line-2: #f6f6f7;
+  --composer-btn-bg: #eceef0;
+  --accent-line: #ffb48f;
+  --text-code: #374151;
 }
 
 *,

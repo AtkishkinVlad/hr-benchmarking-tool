@@ -8,6 +8,6 @@ export interface Credentials {
 хеширование на клиенте, реализация пишется здесь и подхватывается всеми вызовами.
 crypto.subtle недоступен на http (кроме localhost), для http нужна обычная JS-реализация
 */
-export function encodeCredentials({ email, password }: Credentials): Promise<Credentials> {
-  return Promise.resolve({ email: email.trim(), password })
+export function encodeCredentials({ email, password }: Credentials): Credentials {
+  return { email: email.trim(), password }
 }

@@ -4,27 +4,38 @@ const UPPER = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
 const DIGITS = '23456789'
 const SYMBOLS = '!@#$%^*-_+=?'
 
-export const MIN_PASSWORD_LENGTH = 15
-export const DEFAULT_PASSWORD_LENGTH = 20
+/**
+Генератор паролей: CSPRNG, равномерное распределение, гарантия групп символов.
+*/
+export class Passwords {
+  static readonly MIN_LENGTH = 15
+  static readonly DEFAULT_LENGTH = 20
 
-// Равномерное целое в [0, max) без смещения
-function randomInt(max: number): number {
-  const limit = Math.floor(0x1_00_00_00_00 / max) * max
-  const buffer = new Uint32Array(1)
-  do {
-    crypto.getRandomValues(buffer)
-  } while (buffer[0] >= limit)
-  return buffer[0] % max
-}
-
-export function generatePassword(length = DEFAULT_PASSWORD_LENGTH): string {
-  const groups = [LOWER, UPPER, DIGITS, SYMBOLS]
-  const all = groups.join('')
-  const chars = groups.map((g) => g[randomInt(g.length)])
-  while (chars.length < Math.max(length, MIN_PASSWORD_LENGTH)) {chars.push(all[randomInt(all.length)])}
-  for (let index = chars.length - 1; index > 0; index--) {
-    const index_ = randomInt(index + 1)
-    ;[chars[index], chars[index_]] = [chars[index_], chars[index]]
+  static generate(length = this.DEFAULT_LENGTH): string {
+    const groups = [LOWER, UPPER, DIGITS, SYMBOLS]
+    const all = groups.join('')
+    const missing = Math.max(length, this.MIN_LENGTH) - groups.length
+    const chars = [
+      ...groups.map((g) => g[this.randomInt(g.length)]),
+      ...Array.from({ length: missing }, () => all[this.randomInt(all.length)]),
+    ]
+    for (let index = chars.length - 1; index > 0; index--) {
+      const swapIndex = this.randomInt(index + 1)
+      const current = chars[index]
+      chars[index] = chars[swapIndex]
+      chars[swapIndex] = current
+    } return chars.join('')
   }
-  return chars.join('')
+
+  /**
+  Равномерное целое в [0, max) без смещения (CSPRNG, отказо-маловероятен).
+  */
+  private static randomInt(max: number): number {
+    const limit = Math.floor(0x1_00_00_00_00 / max) * max
+    const buffer = new Uint32Array(1)
+    do {
+      crypto.getRandomValues(buffer)
+    } while (buffer[0] >= limit)
+    return buffer[0] % max
+  }
 }

@@ -19,16 +19,20 @@ export default function Dropzone({ fileName, status, disabled = false, onOpen, o
     e.preventDefault()
     setDragging(false)
     const file = e.dataTransfer.files[0]
-    if (!disabled && file) {onDropFile(file)}
+    if (!disabled && file) {
+      onDropFile(file)
+    }
   }
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (!(e.key === 'Enter' || e.key === ' ')) {
-      return;
+    if (e.key !== 'Enter' && e.key !== ' ') {
+      return
     }
 
     e.preventDefault()
-    if (!disabled) {onOpen()}
+    if (!disabled) {
+      onOpen()
+    }
   }
 
   return (
@@ -42,7 +46,9 @@ export default function Dropzone({ fileName, status, disabled = false, onOpen, o
       onKeyDown={onKeyDown}
       onDragOver={(e) => {
         e.preventDefault()
-        if (!disabled) {setDragging(true)}
+        if (!disabled) {
+          setDragging(true)
+        }
       }}
       onDragLeave={() => setDragging(false)}
       onDrop={onDrop}

@@ -1,120 +1,66 @@
-import { useState } from 'react'
-import type { ChangeEvent } from 'react'
 import { Button, Card, CopyIcon, FormAlert, RefreshIcon, TextField } from '@/shared/ui'
-import type { ActionError } from '@/entities/user'
-import { copyText, generatePassword, isEmail } from '@/shared/lib'
+import type { PasswordIssueForm } from './model/usePasswordIssueForm'
 import styles from './PasswordIssueCard.module.css'
 
 interface PasswordIssueCardProperties {
+  form: PasswordIssueForm
   title: string
   description: string
   generateLabel: string
   submitLabel: string
-  generatedLabel?: string
   hintIdle: string
   hintGenerated: string
   successText: (email: string, copied: boolean) => string
   onSubmit: (email: string, password: string) => Promise<void>
-  describeError: (error: unknown) => ActionError
   className?: string
 }
 
+/**
+Презентационная карточка выдачи пароля — всё состояние приходит из usePasswordIssueForm.
+*/
 export default function PasswordIssueCard({
+  form,
   title,
   description,
   generateLabel,
   submitLabel,
-  generatedLabel,
   hintIdle,
   hintGenerated,
   successText,
   onSubmit,
-  describeError,
   className,
 }: PasswordIssueCardProperties) {
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<ActionError | null>(null)
-  const [result, setResult] = useState<{ email: string; copied: boolean } | null>(null)
-
-  const phase = result ? 'done' : (password ? 'generated' : 'form')
-
-  const changeEmail = (e: ChangeEvent<HTMLInputElement>) => {
-    setEmail(e.target.value)
-    setError(null)
-  }
-
-  const generate = () => {
-    if (!isEmail(email.trim())) {
-      setError({ text: 'Введите корректную почту сотрудника.', field: true })
-      return
-    }
-    setError(null)
-    setPassword(generatePassword())
-  }
-
-  const submit = async () => {
-    if (!password || busy) {return}
-    setBusy(true)
-    setError(null)
-    const copied = await copyText(password)
-    try {
-      await onSubmit(email.trim(), password)
-      setResult({ email: email.trim(), copied })
-    } catch (error_) {
-      const described = describeError(error_)
-      setError(described)
-      if (described.field) {setPassword(null)}
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const copyAgain = async () => {
-    if (!password) {return}
-    const copied = await copyText(password)
-    setResult((r) => r && { ...r, copied })
-  }
-
-  const reset = () => {
-    setEmail('')
-    setPassword(null)
-    setResult(null)
-    setError(null)
-  }
+  const { password, busy, error, result, phase, emailInvalid, emailProps, generate, submit, copyAgain, reset } = form
 
   return (
     <Card title={title} description={description} className={className}>
       <TextField
         label="Электронная почта"
         type="email"
-        name="email"
         autoComplete="off"
         placeholder="name@company.ru"
-        value={email}
-        invalid={Boolean(error?.field)}
+        invalid={emailInvalid || Boolean(error?.field)}
         readOnly={busy || phase === 'done'}
-        onChange={changeEmail}
+        {...emailProps}
       />
 
+      {emailInvalid && !error && <FormAlert>Введите корректную почту сотрудника.</FormAlert>}
       {error && <FormAlert>{error.text}</FormAlert>}
       {result && <FormAlert kind="success">{successText(result.email, result.copied)}</FormAlert>}
 
       {phase === 'form' && (
         <>
-          <Button variant="primary" block disabled={Boolean(error?.field)} onClick={generate}>
-            {!error?.field && <RefreshIcon size={18} />}
+          <Button variant="primary" block disabled={emailInvalid && !error} onClick={() => void generate()}>
+            {!emailInvalid && <RefreshIcon size={18} />}
             {generateLabel}
           </Button>
-          {!error?.field && <p className={styles.hint}>{hintIdle}</p>}
+          {!emailInvalid && <p className={styles.hint}>{hintIdle}</p>}
         </>
       )}
 
       {password && (
         <TextField
-          label={generatedLabel ?? 'Сгенерированный пароль'}
-          hideLabel={!generatedLabel}
+          label="Сгенерированный пароль"
           autoComplete="off"
           spellCheck={false}
           value={password}
@@ -124,11 +70,11 @@ export default function PasswordIssueCard({
 
       {phase === 'generated' && (
         <>
-          <Button block disabled={busy} onClick={() => setPassword(generatePassword())}>
+          <Button block disabled={busy} onClick={() => void generate()}>
             <RefreshIcon size={18} />
             Перегенерировать пароль
           </Button>
-          <Button variant="primary" block disabled={busy} onClick={() => void submit()}>
+          <Button variant="primary" block disabled={busy} onClick={() => void submit(onSubmit)}>
             <CopyIcon size={18} />
             {submitLabel}
           </Button>

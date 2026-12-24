@@ -1,0 +1,18 @@
+# Lefthook: pre-commit/pre-push хуки.
+# Установка: выполняется автоматически через `npm install` (prepare script) или `npx lefthook install`.
+# Пропуск хуков: `git commit --no-verify` / `git push --no-verify`.
+
+commit-msg:
+  jobs:
+    - name: commitlint
+      run: npx commitlint --edit {1}
+
+pre-commit:
+  jobs:
+    - name: lint
+      run: npm run lint
+
+pre-push:
+  jobs:
+    - name: unit-tests
+      run: npm test

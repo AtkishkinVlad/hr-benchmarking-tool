@@ -1,5 +1,6 @@
+import dayjs from 'dayjs'
 import type { Conversation } from '../model/types'
-import { parseDate } from '@/shared/lib/date'
+import { Dates } from '@/shared/lib/date'
 
 export interface ConversationGroup {
   key: string
@@ -7,9 +8,20 @@ export interface ConversationGroup {
   items: Conversation[]
 }
 
-interface Bucket extends ConversationGroup {
+interface BucketSpec {
+  key: string
+  label: string
   min: number
 }
+
+const bucketSpecs = (today: dayjs.Dayjs, withOlder: boolean): BucketSpec[] => [
+  { key: 'today', label: 'Сегодня', min: today.valueOf() },
+  { key: 'yesterday', label: 'Вчера', min: today.subtract(1, 'day').valueOf() },
+  { key: 'week', label: 'Предыдущие 7 дней', min: today.subtract(7, 'day').valueOf() },
+  ...(withOlder ? [{ key: 'older', label: 'Ранее', min: -Infinity }] : []),
+]
+
+const bucketKeyOf = (timestamp: number, specs: BucketSpec[]) => specs.find((s) => timestamp >= s.min)?.key
 
 export function groupConversations(
   items: Conversation[],
@@ -17,26 +29,29 @@ export function groupConversations(
   now: Date = new Date(),
 ): ConversationGroup[] {
   const q = query.trim().toLowerCase()
-  const y = now.getFullYear()
-  const m = now.getMonth()
-  const d = now.getDate()
-
-  const buckets: Bucket[] = [
-    { key: 'today', label: 'Сегодня', min: new Date(y, m, d).getTime(), items: [] },
-    { key: 'yesterday', label: 'Вчера', min: new Date(y, m, d - 1).getTime(), items: [] },
-    { key: 'week', label: 'Предыдущие 7 дней', min: new Date(y, m, d - 7).getTime(), items: [] },
-  ]
-  if (q) {buckets.push({ key: 'older', label: 'Ранее', min: -Infinity, items: [] })}
+  const specs = bucketSpecs(dayjs(now).startOf('day'), q !== '')
 
   const source = q ? items.filter((c) => (c.title || 'Новый диалог').toLowerCase().includes(q)) : items
 
-  source
-    .map((c) => ({ c, t: parseDate(c.updatedAt)?.getTime() ?? now.getTime() }))
-    .sort((a, b) => b.t - a.t)
-    .forEach(({ c, t }) => {
-      const bucket = buckets.find((b) => t >= b.min)
-      if (bucket) {bucket.items.push(c)}
-    })
+  // группировка по временным корзинам: одна сортировка, дальше чистая раскладка по ключу
+  const byTimestamp = (a: Conversation, b: Conversation) =>
+    (Dates.parse(b.updatedAt)?.getTime() ?? now.getTime()) - (Dates.parse(a.updatedAt)?.getTime() ?? now.getTime())
+  const grouped = new Map<string, Conversation[]>()
+  for (const c of source.toSorted(byTimestamp)) {
+    const key = bucketKeyOf(Dates.parse(c.updatedAt)?.getTime() ?? now.getTime(), specs)
+    if (!key) {
+      continue
+    }
+    const list = grouped.get(key)
+    if (list) {
+      list.push(c)
+    } else {
+      grouped.set(key, [c])
+    }
+  }
 
-  return buckets.filter((b) => b.items.length > 0).map(({ key, label, items: list }) => ({ key, label, items: list }))
+  // порядок и лейблы корзин — из спецификаций, пустые отсекаются
+  return specs
+    .filter((s) => grouped.has(s.key))
+    .map((s) => ({ key: s.key, label: s.label, items: grouped.get(s.key) ?? [] }))
 }

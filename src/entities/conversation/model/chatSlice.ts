@@ -20,36 +20,58 @@ export interface ChatState {
   ids: string[]
   entities: Record<string, ChatEntry>
   draft: string
+  /**
+  Счётчик внешних запросов фокуса на поле ввода (prefill из подсказок).
+  */
+  focusRequestId: number
 }
 
-export interface MessageSendingPayload {
+/**
+Кластер полей жизненного цикла отправки сообщения.
+*/
+export interface SendContext {
   conversationId: string
   question: string
   requestId: string
   retryPlaceholderId?: string
 }
 
-export interface MessageSucceededPayload {
-  conversationId: string
-  requestId: string
-  retryPlaceholderId?: string
-}
-
-export interface MessageFailedPayload {
-  conversationId: string
-  question: string
+export type MessageSendingPayload = SendContext
+export type MessageSucceededPayload = Pick<SendContext, 'conversationId' | 'requestId' | 'retryPlaceholderId'>
+export interface MessageFailedPayload extends SendContext {
   detail: string | null
-  requestId: string
-  retryPlaceholderId?: string
 }
 
 export const chatAdapter = createEntityAdapter<ChatEntry>()
 
-const userTemporaryId = (requestId: string) => `local-${requestId}`
+const userMessageLocalId = (requestId: string) => `local-${requestId}`
 const assistantLocalId = (requestId: string, retryPlaceholderId?: string) =>
   retryPlaceholderId ?? `pending-${requestId}`
 
-const initialState = chatAdapter.getInitialState<{ draft: string }>({ draft: '' })
+/**
+Возвращает запись разговора, создавая пустую при первом обращении.
+*/
+function ensureEntry(state: ChatState, conversationId: string): ChatEntry {
+  if (!Object.hasOwn(state.entities, conversationId)) {
+    chatAdapter.upsertOne(state, { id: conversationId, local: [], sending: false })
+  }
+  return state.entities[conversationId]
+}
+
+/**
+Переводит плейсхолдер ошибочного ответа обратно в pending при повторной отправке.
+*/
+function markRetryPending(entry: ChatEntry, retryPlaceholderId: string): void {
+  const m = entry.local.find((x) => x.id === retryPlaceholderId)
+  if (m?.role !== 'assistant') {
+    return;
+  }
+
+  m.status = 'pending'
+  m.detail = null
+}
+
+const initialState = chatAdapter.getInitialState<{ draft: string; focusRequestId: number }>({ draft: '', focusRequestId: 0 })
 
 const slice = createSlice({
   name: 'chat',
@@ -58,41 +80,41 @@ const slice = createSlice({
     setDraft(state, { payload }: PayloadAction<string>) {
       state.draft = payload
     },
+    requestComposerFocus(state) {
+      state.focusRequestId += 1
+    },
     messageSending(state, { payload }: PayloadAction<MessageSendingPayload>) {
-      if (!state.entities[payload.conversationId]) {
-        chatAdapter.upsertOne(state, { id: payload.conversationId, local: [], sending: false })
-      }
-      const e = state.entities[payload.conversationId]
+      const e = ensureEntry(state, payload.conversationId)
       e.sending = true
       if (payload.retryPlaceholderId) {
-        const m = e.local.find((x) => x.id === payload.retryPlaceholderId)
-        if (m?.role === 'assistant') {
-          m.status = 'pending'
-          m.detail = null
-        }
+        markRetryPending(e, payload.retryPlaceholderId)
         return
       }
-      e.local.push(makeUserMessage(userTemporaryId(payload.requestId), payload.question))
-      e.local.push(makePendingAssistant(assistantLocalId(payload.requestId), payload.question))
+      e.local.push(
+        makeUserMessage(userMessageLocalId(payload.requestId), payload.question),
+        makePendingAssistant(assistantLocalId(payload.requestId), payload.question),
+      )
     },
     messageSucceeded(state, { payload }: PayloadAction<MessageSucceededPayload>) {
       const e = state.entities[payload.conversationId]
-      if (!e) {return}
+      if (!e) {
+        return
+      }
       e.sending = false
       // финальные сообщения записаны в кэш RTK Query — локальные плейсхолдеры больше не нужны
       e.local = []
     },
     messageFailed(state, { payload }: PayloadAction<MessageFailedPayload>) {
-      if (!state.entities[payload.conversationId]) {
-        chatAdapter.upsertOne(state, { id: payload.conversationId, local: [], sending: false })
-      }
-      const e = state.entities[payload.conversationId]
+      const e = ensureEntry(state, payload.conversationId)
       e.sending = false
       const id = assistantLocalId(payload.requestId, payload.retryPlaceholderId)
       const failed = makeErrorAssistant(id, payload.question, payload.detail)
       const index = e.local.findIndex((m) => m.id === id)
-      if (index === -1) {e.local.push(failed)}
-      else {e.local[index] = failed}
+      if (index === -1) {
+        e.local.push(failed)
+      } else {
+        e.local[index] = failed
+      }
     },
   },
   extraReducers: (builder) => {
@@ -100,7 +122,7 @@ const slice = createSlice({
   },
 })
 
-export const { setDraft, messageSending, messageSucceeded, messageFailed } = slice.actions
+export const { setDraft, requestComposerFocus, messageSending, messageSucceeded, messageFailed } = slice.actions
 
 const chatSelectors = chatAdapter.getSelectors((state: { chat: ChatState }) => state.chat)
 
@@ -108,5 +130,10 @@ export const selectLocalMessages = (state: { chat: ChatState }, id: string | und
   id ? (chatSelectors.selectById(state, id)?.local ?? []) : []
 export const selectSending = (state: { chat: ChatState }, id: string | undefined): boolean =>
   Boolean(id && chatSelectors.selectById(state, id)?.sending)
+
+/**
+Композер занят отправкой сообщения. Создание диалога — локальный флаг мутации в useAsk.
+*/
+export const selectComposerBusy = selectSending
 
 export default slice.reducer

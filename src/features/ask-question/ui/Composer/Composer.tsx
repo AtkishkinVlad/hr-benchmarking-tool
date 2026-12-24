@@ -19,29 +19,46 @@ interface ComposerProperties {
 export default function Composer({ onSubmit, busy, error, focusKey }: ComposerProperties) {
   const dispatch = useAppDispatch()
   const draft = useAppSelector((s) => s.chat.draft)
-  const reference = useRef<HTMLTextAreaElement>(null)
+  const focusRequestId = useAppSelector((s) => s.chat.focusRequestId)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
-    const element = reference.current
-    if (!element) {return}
+    const element = textareaRef.current
+    if (!element) {
+      return
+    }
     element.style.height = 'auto'
     element.style.height = `${Math.min(element.scrollHeight, MAX_HEIGHT)}px`
   }, [draft])
 
   useEffect(() => {
-    reference.current?.focus()
+    textareaRef.current?.focus()
   }, [focusKey])
+
+  // prefill из подсказок приветственного экрана: фокус и курсор в конец текста
+  useEffect(() => {
+    const element = textareaRef.current
+    if (!element || focusRequestId === 0) {
+      return
+    }
+    element.focus()
+    element.setSelectionRange(element.value.length, element.value.length)
+  }, [focusRequestId])
 
   const canSend = draft.trim().length > 0 && !busy
 
   const submit = async () => {
-    if (!canSend) {return}
-    if (await onSubmit(draft)) {dispatch(setDraft(''))}
+    if (!canSend) {
+      return
+    }
+    if (await onSubmit(draft)) {
+      dispatch(setDraft(''))
+    }
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) {
-      return;
+      return
     }
 
     e.preventDefault()
@@ -53,7 +70,7 @@ export default function Composer({ onSubmit, busy, error, focusKey }: ComposerPr
       <div className={styles.box}>
         <textarea
           id="composer-input"
-          ref={reference}
+          ref={textareaRef}
           rows={1}
           value={draft}
           placeholder="Задайте вопрос о показателях предприятий…"

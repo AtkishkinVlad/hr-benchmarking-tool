@@ -1,25 +1,35 @@
-import type { ApiLoginResponse, ApiUser } from '@/shared/api/types'
+import type { ApiLoginResponse, ApiUser, UserRole } from '@/shared/api/types'
 import type { AuthUser } from '../model/types'
 
-const PREMIUM_ROLES = new Set(['superadmin', 'premium_admin']) //лишнее поменять
-const ADMIN_ROLES = new Set(['admin', ...PREMIUM_ROLES])
-const ROLE_LABELS: Record<string, string> = {
-  user: 'Пользователь',
-  admin: 'Администратор',
-  superadmin: 'Премиум-администратор',
-  premium_admin: 'Премиум-администратор',
+/**
+Единая таблица классификации ролей: метка и права читаются из одного источника.
+Добавление роли — одна запись здесь, все потребители подхватывают автоматически.
+*/
+const ROLE_META: Record<UserRole, { label: string; isAdmin: boolean; isPremium: boolean }> = {
+  user: { label: 'Пользователь', isAdmin: false, isPremium: false },
+  admin: { label: 'Администратор', isAdmin: true, isPremium: false },
+  premium_admin: { label: 'Премиум-администратор', isAdmin: true, isPremium: true },
+  superadmin: { label: 'Премиум-администратор', isAdmin: true, isPremium: true },
+}
+
+export function normalizeUserRole(raw: string | undefined | null): UserRole {
+  const role = raw?.toLowerCase()
+  return role !== undefined && Object.hasOwn(ROLE_META, role) ? (role as UserRole) : 'user'
 }
 
 export function normalizeUser(raw: ApiUser): AuthUser {
-  const role = raw.role?.toLowerCase() ?? ''
-  const isPremium = PREMIUM_ROLES.has(role)
-  const isAdmin = isPremium || (raw.is_admin ?? ADMIN_ROLES.has(role))
+  const knownRole = raw.role !== undefined && Object.hasOwn(ROLE_META, raw.role.toLowerCase())
+  const role = normalizeUserRole(raw.role)
+  const meta = ROLE_META[role]
+  const isPremium = meta.isPremium
+  const isAdmin = isPremium || (raw.is_admin ?? meta.isAdmin)
   return {
     id: String(raw.id),
     email: raw.email,
     isAdmin,
     isPremium,
-    roleLabel: ROLE_LABELS[role] ?? (isAdmin ? 'Администратор' : 'Пользователь'),
+    // неизвестная роль сохраняет прежний fallback по флагу is_admin — берём метку из таблицы
+    roleLabel: knownRole ? meta.label : ROLE_META[isAdmin ? 'admin' : 'user'].label,
   }
 }
 

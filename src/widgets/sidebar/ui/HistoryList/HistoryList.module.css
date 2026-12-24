@@ -2,19 +2,19 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  margin: 16px -8px 0;
-  padding: 0 8px;
+  margin: var(--space-4) -var(--space-2) 0;
+  padding: 0 var(--space-2);
 }
 .empty {
   font-size: 13px;
   color: var(--text-3);
-  padding-top: 8px;
+  padding-top: var(--space-2);
 }
 .group + .group {
-  margin-top: 16px;
+  margin-top: var(--space-4);
 }
 .label {
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
   font-size: 12px;
   font-weight: 400;
   letter-spacing: 0.02em;
@@ -23,8 +23,8 @@
 }
 .item {
   display: block;
-  margin-bottom: 4px;
-  padding: 10px 12px;
+  margin-bottom: var(--space-1);
+  padding: 10px var(--space-3);
   border-radius: 8px;
   font-size: 13px;
   line-height: 20px;
@@ -47,9 +47,9 @@
 }
 .skeleton {
   height: 14px;
-  margin: 14px 12px;
+  margin: 14px var(--space-3);
   border-radius: 6px;
-  background: linear-gradient(90deg, #ececee, #f6f6f7, #ececee);
+  background: linear-gradient(90deg, var(--skeleton-line), var(--skeleton-line-2), var(--skeleton-line));
   background-size: 200% 100%;
   animation: shimmer 1.2s infinite linear;
 }

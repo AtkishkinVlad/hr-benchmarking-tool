@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { Suspense, lazy, useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { Sidebar } from '@/widgets/sidebar'
@@ -7,12 +7,22 @@ import { BarChartIcon, StateMessage, Spinner } from '@/shared/ui'
 import { selectIsPremium, sessionExpired, useMeQuery } from '@/entities/user'
 import { useAppDispatch, useAppSelector } from '@/shared/lib/redux'
 import { closeSidebar } from '@/shared/lib/redux'
-import { LoginPage } from '@/pages/Login'
-import { DataPage } from '@/pages/Data'
-import { ChatPage } from '@/pages/Chat'
-import { StubPage } from '@/pages/Stub'
-import { UsersPage } from '@/pages/Users'
 import styles from './App.module.css'
+
+// Ленивые чанки страниц: код грузится только при первом переходе на маршрут
+const LoginPage = lazy(() => import('@/pages/Login').then((m) => ({ default: m.LoginPage })))
+const ChatPage = lazy(() => import('@/pages/Chat').then((m) => ({ default: m.ChatPage })))
+const DataPage = lazy(() => import('@/pages/Data').then((m) => ({ default: m.DataPage })))
+const UsersPage = lazy(() => import('@/pages/Users').then((m) => ({ default: m.UsersPage })))
+const StubPage = lazy(() => import('@/pages/Stub').then((m) => ({ default: m.StubPage })))
+
+function PageFallback() {
+  return (
+    <StateMessage>
+      <Spinner />
+    </StateMessage>
+  )
+}
 
 function ProtectedLayout() {
   const dispatch = useAppDispatch()
@@ -25,15 +35,19 @@ function ProtectedLayout() {
     dispatch(closeSidebar())
   }, [pathname, dispatch])
 
-  if (status !== 'authenticated') {return <Navigate to="/login" replace />}
+  if (status !== 'authenticated') {
+    return <Navigate to="/login" replace />
+  }
  
    return (
      <div className={styles.layout}>
        <Sidebar />
        {isSidebarOpen && <div className={styles.scrim} onClick={() => dispatch(closeSidebar())} />}
-       <main className={styles.main}>
-        <Outlet />
-       </main>
+        <main className={styles.main}>
+          <Suspense fallback={<PageFallback />}>
+            <Outlet />
+          </Suspense>
+        </main>
       {isExpired && <SessionExpiredModal />}
      </div>
    )
@@ -52,8 +66,8 @@ export default function App() {
 
   useEffect(() => {
     const onUnauthorized = () => dispatch(sessionExpired())
-    globalThis.addEventListener('auth:unauthorized', onUnauthorized)
-    return () => globalThis.removeEventListener('auth:unauthorized', onUnauthorized)
+    addEventListener('auth:unauthorized', onUnauthorized)
+    return () => removeEventListener('auth:unauthorized', onUnauthorized)
   }, [dispatch])
 
   if (status === 'checking') {
@@ -69,7 +83,14 @@ export default function App() {
 
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/login"
+        element={
+          <Suspense fallback={<PageFallback />}>
+            <LoginPage />
+          </Suspense>
+        }
+      />
       <Route element={<ProtectedLayout />}>
         <Route path="/" element={<ChatPage />} />
         <Route path="/c/:conversationId" element={<ChatPage />} />

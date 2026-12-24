@@ -1,5 +1,5 @@
-import { api } from '@/shared/api/client'
-import { resetMockState } from './handlers'
+import { resetMockStore } from './store'
+import { startMockServer } from './server'
 
 declare global {
   interface Window {
@@ -8,13 +8,17 @@ declare global {
     */
     __resetMockState?: () => void
   }
+
+  var __resetMockState: (() => void) | undefined
 }
 
 /**
-Подключение мокового адаптера axios. Вызывается из main.tsx
+Подключение MSW-моков. Вызывается из main.tsx
 только когда VITE_USE_MOCKS=true (режим `npm run dev:mock`).
+Возвращает промис готовности worker — рендер до него нельзя (перехват ещё не работал бы).
 */
-export function setupMocks() {
-  api.defaults.adapter = (config) => import('./adapter').then((m) => m.mockAdapter(config))
-  globalThis.__resetMockState = resetMockState
+export function setupMocks(): Promise<unknown> {
+  // eslint-disable-next-line unicorn/no-global-object-property-assignment -- намеренный публичный хук для e2e-тестов (документирован в e2e/fixtures.ts)
+  globalThis.__resetMockState = resetMockStore
+  return startMockServer()
 }

@@ -1,5 +1,6 @@
 export * from './model/types'
 export * from './model/authSlice'
+export * from './model/caption'
 export * from './api/authApi'
 export * from './api/adapters'
 export * from './api/usersApi'

@@ -1,0 +1,31 @@
+.backdrop {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  background: rgba(17, 24, 39, 0.45);
+}
+.dialog {
+  /* Radix Portal рендерит Content соседом к Overlay — центрируем сам диалог */
+  position: fixed;
+  z-index: 100;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(420px, calc(100% - 32px));
+  padding: var(--space-7);
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.18);
+}
+.title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+}
+.text {
+  margin: var(--space-3) 0 var(--space-6);
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--text-2);
+}

@@ -10,7 +10,7 @@ import reducer, {
 import type { ChatState } from './chatSlice'
 import { sessionEnded } from '@/shared/lib/redux/session'
 
-const state = (s: Partial<ChatState>): { chat: ChatState } => ({ chat: { ids: [], entities: {}, draft: '', ...s } })
+const state = (s: Partial<ChatState>): { chat: ChatState } => ({ chat: { ids: [], entities: {}, draft: '', focusRequestId: 0, ...s } })
 
 describe('chatSlice', () => {
   it('setDraft обновляет черновик', () => {

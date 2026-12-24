@@ -17,7 +17,15 @@ import type {
 } from '@/shared/api/types'
 
 function normalizeChart(c: ApiChart | undefined): ChartData | null {
-  if (!c || (c.type && c.type !== 'bar') || c.series.length === 0 || c.categories.length === 0) {return null}
+  if (!c) {
+    return null
+  }
+  if (c.type && c.type !== 'bar') {
+    return null
+  }
+  if (c.series.length === 0 || c.categories.length === 0) {
+    return null
+  }
   return {
     title: c.title ?? null,
     unit: c.unit ?? '',
@@ -36,20 +44,26 @@ export function normalizeConversation(raw: ApiConversation): Conversation {
 }
 
 function buildMeta(context: ApiAnalysis['context']): string {
-  return context ? [context.period, context.enterprises?.join(', ')].filter(Boolean).join(' · ') : '';
+  return context ? [context.period, context.enterprises?.join(', ')].filter(Boolean).join(' · ') : ''
 }
 
 function normalizeAction(a: ApiAction): MessageAction | null {
-  if (!a.label) {return null}
-  if (a.type === 'navigate') {return a.to ? { type: 'navigate', label: a.label, to: a.to } : null}
+  if (!a.label) {
+    return null
+  }
+  if (a.type === 'navigate') {
+    return a.to ? { type: 'navigate', label: a.label, to: a.to } : null
+  }
   return { type: 'ask', label: a.label, question: a.question ?? a.label }
 }
 
 function normalizeTable(t: ApiTable | undefined): TableData | null {
-  if (!t || t.columns.length === 0) {return null}
+  if (!t || t.columns.length === 0) {
+    return null
+  }
   return {
     columns: t.columns.map((c) => ({ key: c.key, label: c.label, align: c.align, accent: Boolean(c.accent) })),
-    rows: t.rows.map((r, index) => ({ id: index, cells: r.cells, highlight: Boolean(r.highlight) })),
+    rows: t.rows.map((r, index) => ({ id: String(index), cells: r.cells, highlight: Boolean(r.highlight) })),
   }
 }
 
@@ -77,8 +91,19 @@ export function makePendingAssistant(id: string, question: string): AssistantCha
   return { ...baseAssistant(id, 'pending'), question }
 }
 
-export function makeErrorAssistant(id: string, question: string, detail: string | null): AssistantChatMessage {
-  return { ...baseAssistant(id, 'error'), question, detail }
+export function makeErrorAssistant(
+  id: string,
+  question: string,
+  detail: string | null,
+  meta?: { apiId?: string | null; createdAt?: string | null },
+): AssistantChatMessage {
+  return {
+    ...baseAssistant(id, 'error'),
+    question,
+    detail,
+    apiId: meta?.apiId ?? null,
+    createdAt: meta?.createdAt ?? null,
+  }
 }
 
 export function makeUserMessage(id: string, text: string, createdAt: string | null = null): UserChatMessage {
@@ -92,7 +117,7 @@ export function makeAssistant(raw: ApiMessage, question: string | null): Assista
     // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- намеренный fallback по falsy: пустой content подменяется текстом из result_data
     raw.content || a?.text || ''
   if (a?.status === 'error' || (!a && !text)) {
-    return { ...makeErrorAssistant(apiId, question ?? '', null), apiId, createdAt: raw.created_at }
+    return { ...makeErrorAssistant(apiId, question ?? '', null, { apiId, createdAt: raw.created_at }) }
   }
   return {
     ...baseAssistant(apiId, a?.status === 'insufficient_data' ? 'insufficient_data' : 'ok'),
@@ -115,28 +140,22 @@ export function normalizeUserMessage(raw: ApiMessage): UserChatMessage {
 }
 
 export function normalizeMessages(list: ApiMessage[]): ChatMessage[] {
-  const out: ChatMessage[] = []
-  let lastQuestion: ApiMessage | null = null
-  let isAnswered = true
-  const closeUnanswered = () => {
-    if (lastQuestion && !isAnswered) {
-      out.push({ ...makeErrorAssistant(`${lastQuestion.id}:a`, lastQuestion.content, null), createdAt: lastQuestion.created_at })
+  // текст последнего вопроса — контекст для ассистентских ответов (в т.ч. следующих подряд)
+  let question: string | null = null
+  return list.flatMap((m, index) => {
+    if (m.role !== 'user') {
+      return [makeAssistant(m, question)]
     }
-  }
-  for (const m of list) {
-    if (m.role === 'user') {
-      closeUnanswered()
-      out.push(normalizeUserMessage(m))
-      lastQuestion = m
-      isAnswered = false
-    } else {
-      out.push(makeAssistant(m, lastQuestion?.content ?? null))
-      isAnswered = true
+    const pair: ChatMessage[] = [normalizeUserMessage(m)]
+    question = m.content
+    if (list[index + 1]?.role === 'assistant') {
+      return pair // ответ на вопрос нормализуется на следующей итерации
     }
-   }
-  closeUnanswered()
-  return out
- }
+    // сервер не вернул ответа на этот вопрос — подставляем ошибочный ассистентский ответ
+    pair.push({ ...makeErrorAssistant(`${m.id}:a`, m.content, null, { createdAt: m.created_at }) })
+    return pair
+  })
+}
 
 export function findAnswerAfter(list: ApiMessage[], userMessageId: number | string): ApiMessage | null {
   const index = list.findIndex((m) => String(m.id) === String(userMessageId))

@@ -1,33 +1,40 @@
 import { useRef, useState } from 'react'
 import { dataApi } from '@/entities/conversation'
 import { Button, Card, FileIcon, FormAlert } from '@/shared/ui'
-import { saveBlob } from '@/shared/lib'
-import { validateXlsxFile } from '@/shared/lib'
+import { Downloads, XlsxFiles } from '@/shared/lib'
 import Dropzone from './Dropzone'
 import { describeDataError } from './errors'
+import { uploadViewState } from './model/uploadState'
+import type { UploadPhase } from './model/uploadState'
 import styles from './DataUpload.module.css'
 
-type Phase = 'empty' | 'selected' | 'uploading' | 'done'
-
-const STATUS: Record<Phase, string> = {
-  empty: 'Поддерживается формат .xlsx',
-  selected: 'Файл выбран · готов к проверке',
-  uploading: 'Загружаю и проверяю файл…',
-  done: 'Файл обработан',
+const renderResult = (phase: UploadPhase, error: string | null) => {
+  if (error) {
+    return <FormAlert className={styles.result}>{error}</FormAlert>
+  }
+  if (phase === 'done') {
+    return (
+      <FormAlert kind="success" className={styles.result}>
+        Данные успешно обновлены. Предыдущий XLSX заменён.
+      </FormAlert>
+    )
+  }
+  return <div className={styles.note}>Удалять старые данные вручную не нужно: файл перезаписывается при успешном обновлении.</div>
 }
 
 export default function DataUpload() {
-  const [phase, setPhase] = useState<Phase>('empty')
+  const [phase, setPhase] = useState<UploadPhase>('empty')
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [templateLoading, setTemplateLoading] = useState(false)
   const input = useRef<HTMLInputElement>(null)
 
-  const isBusy = phase === 'uploading'
+  const view = uploadViewState(phase)
+  const isBusy = view.isBusy
   const openFileDialog = () => input.current?.click()
 
   const onPick = (picked: File) => {
-    const problem = validateXlsxFile(picked)
+    const problem = XlsxFiles.validate(picked)
     if (problem) {
       setError(problem)
       return
@@ -42,7 +49,7 @@ export default function DataUpload() {
     setError(null)
     try {
       const { blob, filename } = await dataApi.downloadTemplate()
-      saveBlob(blob, filename)
+      Downloads.save(blob, filename)
     } catch (error_) {
       setError(describeDataError(error_, 'template'))
     } finally {
@@ -51,7 +58,9 @@ export default function DataUpload() {
   }
 
   const upload = async () => {
-    if (!file || isBusy) {return}
+    if (!file || isBusy) {
+      return
+    }
     setPhase('uploading')
     setError(null)
     try {
@@ -90,13 +99,15 @@ export default function DataUpload() {
           hidden
           onChange={(e) => {
             const picked = e.target.files?.[0]
-            if (picked) {onPick(picked)}
+            if (picked) {
+              onPick(picked)
+            }
             e.target.value = '' // тот же файл можно выбрать повторно
           }}
         />
         <Dropzone
           fileName={file?.name ?? null}
-          status={STATUS[phase]}
+          status={view.label}
           disabled={isBusy}
           onOpen={openFileDialog}
           onDropFile={onPick}
@@ -112,15 +123,7 @@ export default function DataUpload() {
         </div>
       </Card>
 
-      {error ? (
-        <FormAlert className={styles.result}>{error}</FormAlert>
-      ) : (phase === 'done' ? (
-        <FormAlert kind="success" className={styles.result}>
-          Данные успешно обновлены. Предыдущий XLSX заменён.
-        </FormAlert>
-      ) : (
-        <div className={styles.note}>Удалять старые данные вручную не нужно: файл перезаписывается при успешном обновлении.</div>
-      ))}
+      {renderResult(phase, error)}
     </div>
   )
 }

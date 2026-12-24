@@ -4,7 +4,7 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 24px 16px 16px;
+  padding: var(--space-6) var(--space-4) var(--space-4);
   background: var(--bg-sidebar);
 }
 .brand {
@@ -17,7 +17,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   height: 40px;
   border: 0;
   border-radius: 8px;
@@ -30,15 +30,15 @@
   background: var(--accent-hover);
 }
 .navLinks {
-  padding-top: 12px;
+  padding-top: var(--space-3);
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
 }
 .navLink {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
+  gap: var(--space-3);
+  padding: 10px var(--space-3);
   border-radius: 8px;
   font-weight: 500;
 }

@@ -4,7 +4,7 @@ import { buildAxis } from './axis'
 import styles from './AnalysisChart.module.css'
 
 const NBSP = ' '
-const SERIES_COLORS = 4
+const SERIES_COLOR_COUNT = 4
 
 function decimals(v: number): number {
   const s = String(v)
@@ -26,7 +26,7 @@ export default function AnalysisChart({ chart }: AnalysisChartProperties) {
   const digits = Math.max(0, ...values.map(decimals))
   const format = (v: number) =>
     `${v.toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits })}${unit ? NBSP + unit : ''}`
-  const colorOf = (index: number) => styles[`s${index % SERIES_COLORS}`]
+  const colorOf = (index: number) => styles[`s${index % SERIES_COLOR_COUNT}`]
 
   return (
     <figure className={styles.chart}>

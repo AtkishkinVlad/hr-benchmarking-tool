@@ -4,12 +4,13 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import vitest from '@vitest/eslint-plugin'
 import playwright from 'eslint-plugin-playwright'
+import storybook from 'eslint-plugin-storybook'
 import unicorn from 'eslint-plugin-unicorn'
 import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', 'storybook-static', 'coverage']),
+  globalIgnores(['dist', 'storybook-static', 'coverage', 'public/mockServiceWorker.js']),
   {
     files: ['**/*.{ts,tsx}'],
     plugins: { unicorn },
@@ -83,6 +84,18 @@ export default defineConfig([
       'playwright/no-raw-locators': 'off', // Page Objects уже построены на role/testid
       // `use` — fixture-колбэк Playwright, не React-хук
       'react-hooks/rules-of-hooks': 'off',
+      // Playwright Locator.innerHTML() — легитимный API, не DOM innerHTML
+      'unicorn/prefer-dom-node-html-methods': 'off',
+    },
+  },
+  // Stories Storybook
+  {
+    files: ['**/*.stories.{ts,tsx}', '**/*.story.{ts,tsx}'],
+    plugins: { storybook },
+    extends: [...storybook.configs['flat/recommended']],
+    rules: {
+      // в stories допустимы небольшие локальные хелперы и пропсы с !
+      '@typescript-eslint/no-non-null-assertion': 'off',
     },
   },
 ])

@@ -21,7 +21,8 @@ vi.mock('@/shared/api/client', async (importOriginal) => {
 const mockApi = api as unknown as { request: Mock; get: Mock; post: Mock; patch: Mock }
 
 // минимальный auth-редьюсер: для sendMessage важно только состояние сессии
-const fakeAuth = (state = { status: 'authenticated' }) => state
+const authenticatedState = { status: 'authenticated' }
+const fakeAuth = (state = authenticatedState) => state
 
 const USER_API_MESSAGE = {
   id: 10,

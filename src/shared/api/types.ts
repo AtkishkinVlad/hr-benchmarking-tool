@@ -83,10 +83,12 @@ export interface ApiLoginResponse {
   expires_in: number
 }
 
+export type UserRole = 'user' | 'admin' | 'premium_admin' | 'superadmin'
+
 export interface ApiUser {
   id: number
   email: string
   created_at: string
   is_admin?: boolean
-  role?: string
+  role?: UserRole
 }

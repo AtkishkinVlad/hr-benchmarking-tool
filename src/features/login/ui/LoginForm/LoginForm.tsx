@@ -1,8 +1,12 @@
-import { useState } from 'react'
-import type { FormEvent } from 'react'
+import { useForm } from 'react-hook-form'
 import { isEmail } from '@/shared/lib'
 import { Button, FormAlert, TextField } from '@/shared/ui'
 import styles from './LoginForm.module.css'
+
+interface LoginFormValues {
+  email: string
+  password: string
+}
 
 interface LoginFormProperties {
   loading: boolean
@@ -11,25 +15,24 @@ interface LoginFormProperties {
 }
 
 export default function LoginForm({ loading, error, onSubmit }: LoginFormProperties) {
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [localError, setLocalError] = useState<string | null>(null)
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<LoginFormValues>({ defaultValues: { email: '', password: '' } })
 
-  const submit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    if (loading) {return}
-    if (!isEmail(email.trim()) || !password) {
-      setLocalError('Введите почту и пароль.')
+  const submit = handleSubmit(({ email, password }) => {
+    if (loading) {
       return
     }
-    setLocalError(null)
     onSubmit(email.trim(), password)
-  }
+  })
 
+  const localError = errors.email || errors.password ? 'Введите почту и пароль.' : null
   const message = localError ?? error
 
   return (
-    <form onSubmit={submit} noValidate data-testid="login-form">
+    <form onSubmit={(e) => void submit(e)} noValidate data-testid="login-form">
       <h1 className={styles.title}>Вход в сервис</h1>
       <p className={styles.description}>Введите почту и пароль, выданный администратором.</p>
 
@@ -37,29 +40,19 @@ export default function LoginForm({ loading, error, onSubmit }: LoginFormPropert
         <TextField
           label="Электронная почта"
           type="email"
-          name="email"
           autoComplete="username"
           placeholder="name@company.ru"
           autoFocus
-          value={email}
-          invalid={Boolean(localError)}
-          onChange={(e) => {
-            setEmail(e.target.value)
-            setLocalError(null)
-          }}
+          invalid={Boolean(errors.email)}
+          {...register('email', { validate: (value) => isEmail(value.trim()) })}
         />
         <TextField
           label="Пароль"
           type="password"
-          name="password"
           autoComplete="current-password"
           placeholder="Введите пароль"
-          value={password}
-          invalid={Boolean(localError)}
-          onChange={(e) => {
-            setPassword(e.target.value)
-            setLocalError(null)
-          }}
+          invalid={Boolean(errors.password)}
+          {...register('password', { validate: Boolean })}
         />
         {message && <FormAlert>{message}</FormAlert>}
         <Button variant="primary" block type="submit" disabled={loading}>

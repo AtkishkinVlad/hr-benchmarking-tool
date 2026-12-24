@@ -2,11 +2,12 @@
 Утилиты построения оси графика (вынесены из AnalysisChart для react-refresh).
 */
 
+const NICE_STEPS = [1, 2, 2.5, 5, 10]
+
 function niceStep(raw: number): number {
   const base = 10 ** Math.floor(Math.log10(raw))
   const f = raw / base
-  const nice = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10
-  return nice * base
+  return (NICE_STEPS.find((s) => f <= s) ?? 10) * base
 }
 
 const round = (x: number) => Number(x.toFixed(10))

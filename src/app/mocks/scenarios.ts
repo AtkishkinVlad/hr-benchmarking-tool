@@ -98,14 +98,27 @@ const fallback = (): ApiAnalysis => ({
   actions: [{ type: 'ask', label: 'Найти отклонения', question: 'Найди отклонения в доступных данных.' }],
 })
 
+/**
+Таблица стратегий анализа: первое совпавшее по порядку правило выбирает сценарий.
+Порядок важен (например, «план» перехватывает запросы про предприятия).
+*/
+interface ScenarioRule {
+  pattern: RegExp
+  run: () => ApiAnalysis | 'fail'
+}
+
+const SCENARIO_RULES: ScenarioRule[] = [
+  { pattern: /подразделен/, run: insufficientData },
+  { pattern: /сбой|ошибк/, run: () => 'fail' },
+  { pattern: /график|диаграмм/, run: factVsPlanChart },
+  { pattern: /отклонен|внимани|план/, run: deviations },
+  { pattern: /предприят/, run: enterprises },
+  { pattern: /август|измен|динамик/, run: changeVsAugust },
+  { pattern: /север|текучест/, run: turnoverNorth },
+]
+
 export function analyze(question: string): ApiAnalysis | 'fail' {
   const q = question.toLowerCase()
-  if (q.includes('подразделен')) {return insufficientData()}
-  if (/сбой|ошибк/.test(q)) {return 'fail'}
-  if (/график|диаграмм/.test(q)) {return factVsPlanChart()}
-  if (/отклонен|внимани|план/.test(q)) {return deviations()}
-  if (q.includes('предприят')) {return enterprises()}
-  if (/август|измен|динамик/.test(q)) {return changeVsAugust()}
-  if (/север|текучест/.test(q)) {return turnoverNorth()}
-  return fallback()
+  const rule = SCENARIO_RULES.find((r) => r.pattern.test(q))
+  return rule ? rule.run() : fallback()
 }

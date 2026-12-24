@@ -1,5 +1,6 @@
 import { baseApi } from '@/shared/api/baseApi'
-import { api, getErrorMessage, getErrorStatus } from '@/shared/api/client'
+import { api } from '@/shared/api/client'
+import { ApiErrors } from '@/shared/api/errors'
 import { clearToken, setToken } from '@/shared/api/token'
 import type { ApiLoginResponse, ApiUser } from '@/shared/api/types'
 import { encodeCredentials } from './auth'
@@ -21,18 +22,20 @@ export const authApi = baseApi.injectEndpoints({
         try {
           const { data: loginRes } = await api.post<ApiLoginResponse>(
             '/auth/login',
-            await encodeCredentials(credentials),
+            encodeCredentials(credentials),
             { skipAuthEvent: true },
           )
           const token = extractToken(loginRes)
-          if (!token) {throw new Error('Сервер не вернул токен сессии')}
-          setToken(token)
+          if (!token) {
+            throw new Error('Сервер не вернул токен сессии')
+          }
+          await setToken(token)
           const { data: user } = await api.get<ApiUser>('/auth/me', { skipAuthEvent: true })
           return { data: normalizeUser(user) }
         } catch (error) {
           clearToken()
-          const status = getErrorStatus(error)
-          return { error: { status, message: LOGIN_ERRORS[status ?? 0] ?? getErrorMessage(error) } }
+          const { status, message } = ApiErrors.normalize(error)
+          return { error: { status, message: LOGIN_ERRORS[status ?? 0] ?? message } }
         }
       },
     }),
@@ -43,9 +46,11 @@ export const authApi = baseApi.injectEndpoints({
           const { data } = await api.get<ApiUser>('/auth/me', { skipAuthEvent: true })
           return { data: normalizeUser(data) }
         } catch (error) {
-          const status = getErrorStatus(error)
-          if (status === 401) {clearToken()}
-          return { error: { status, message: getErrorMessage(error) } }
+          const apiError = ApiErrors.normalize(error)
+          if (apiError.status === 401) {
+            clearToken()
+          }
+          return { error: apiError }
         }
       },
       providesTags: ['User'],

@@ -2,8 +2,8 @@
   margin: auto;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 32px;
+  gap: var(--space-3);
+  padding: var(--space-7);
   color: var(--text-3);
 }
 .column {

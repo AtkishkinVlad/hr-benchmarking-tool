@@ -1,24 +1,21 @@
 import { useEffect, useRef } from 'react'
 import styles from './MessageList.module.css'
-import type { AssistantChatMessage, ChatMessage } from '@/entities/conversation'
+import type { ChatMessage, MessageActions } from '@/entities/conversation'
 import UserMessage from '../UserMessage/UserMessage'
 import AssistantMessage from '../AssistantMessage/AssistantMessage'
 
 interface MessageListProperties {
   messages: ChatMessage[]
-  busy: boolean
-  onAsk: (question: string) => void
-  onRetry: (message: AssistantChatMessage) => void
-  onToggleSave: (message: AssistantChatMessage) => void
+  actions: MessageActions
 }
 
-export default function MessageList({ messages, busy, onAsk, onRetry, onToggleSave }: MessageListProperties) {
-  const endReference = useRef<HTMLDivElement>(null)
+export default function MessageList({ messages, actions }: MessageListProperties) {
+  const endRef = useRef<HTMLDivElement>(null)
   const last = messages.at(-1)
   const lastStatus = last?.role === 'assistant' ? last.status : null
 
   useEffect(() => {
-    endReference.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [messages.length, lastStatus])
 
   return (
@@ -28,11 +25,11 @@ export default function MessageList({ messages, busy, onAsk, onRetry, onToggleSa
           {m.role === 'user' ? (
             <UserMessage message={m} />
           ) : (
-            <AssistantMessage message={m} busy={busy} onAsk={onAsk} onRetry={onRetry} onToggleSave={onToggleSave} />
+            <AssistantMessage message={m} actions={actions} />
           )}
         </div>
       ))}
-      <div ref={endReference} />
+      <div ref={endRef} />
     </div>
   )
 }

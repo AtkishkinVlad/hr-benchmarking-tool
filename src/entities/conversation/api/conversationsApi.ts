@@ -1,7 +1,7 @@
 import type { AppDispatch } from '@/app/store'
 import { baseApi } from '@/shared/api/baseApi'
-import type { ApiError } from '@/shared/api/baseQuery'
-import { api, getErrorMessage, getErrorStatus } from '@/shared/api/client'
+import { api } from '@/shared/api/client'
+import { ApiErrors } from '@/shared/api/errors'
 import type { ApiConversation, ApiConversationDetail, ApiMessage } from '@/shared/api/types'
 import {
   findAnswerAfter,
@@ -22,6 +22,10 @@ export interface SendMessageArg {
   conversationId: string
   question: string
   retryPlaceholderId?: string
+  /**
+  Активна ли сессия — нужна polling'у sendMessage; подаёт вызывающий код, чтобы API не лез в auth-слайс.
+  */
+  isSessionActive?: () => boolean
 }
 
 export interface SendMessageResult {
@@ -36,10 +40,9 @@ interface TouchPayload {
   updatedAt?: string
 }
 
-const truncate = (s: string, n = 60) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}...` : s)
+const truncateText = (s: string, n = 60) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}...` : s)
 
-let requestCounter = 0
-const nextRequestId = () => `req-${Date.now().toString(36)}-${++requestCounter}`
+const nextRequestId = () => crypto.randomUUID()
 
 const POLL_INTERVAL_MS = 1500
 const ANSWER_TIMEOUT_MS = 180_000
@@ -56,25 +59,32 @@ async function waitForAnswer(
   let failures = 0
   while (Date.now() < deadline) {
     await sleep(POLL_INTERVAL_MS)
-    if (!isActive()) {throw new Error('Сессия завершена')}
+    if (!isActive()) {
+      throw new Error('Сессия завершена')
+    }
     try {
       const { data: detail } = await api.get<ApiConversationDetail>(
         `/conversations/${encodeURIComponent(conversationId)}`,
       )
       failures = 0
       const answer = findAnswerAfter(detail.messages, userMessageId)
-      if (answer) {return { answer, title: detail.title ?? '' }}
+      if (answer) {
+        return { answer, title: detail.title ?? '' }
+      }
     } catch (error) {
-      const status = getErrorStatus(error)
-      if ((status !== null && status < 500) || ++failures >= MAX_POLL_FAILURES) {throw error}
+      const status = ApiErrors.status(error)
+      const fatal = status !== null && status < 500
+      if (fatal || ++failures >= MAX_POLL_FAILURES) {
+        throw error
+      }
     }
   }
   throw new Error('Ответ не получен вовремя')
 }
 
 const toErrorDetail = (e: unknown): string | null => {
-  const apiError = (e as { error?: ApiError })?.error
-  return apiError && typeof apiError.message === 'string' ? apiError.message : getErrorMessage(e);
+  const inner = (e as { error?: { message?: unknown } } | null | undefined)?.error
+  return typeof inner?.message === 'string' ? inner.message : ApiErrors.message(e)
 }
 
 export const conversationsApi = baseApi.injectEndpoints({
@@ -95,7 +105,9 @@ export const conversationsApi = baseApi.injectEndpoints({
           const { data } = await queryFulfilled
           dispatch(
             conversationsApi.util.updateQueryData('getConversations', undefined, (draft) => {
-              if (draft.every((c) => c.id !== data.id)) {draft.unshift(data)}
+              if (draft.every((c) => c.id !== data.id)) {
+                draft.unshift(data)
+              }
             }),
           )
         } catch {
@@ -117,7 +129,9 @@ export const conversationsApi = baseApi.injectEndpoints({
       async onQueryStarted(id, { dispatch, queryFulfilled }) {
         try {
           const { data } = await queryFulfilled
-          if (data.title) {touchConversationCache(dispatch, { id, title: data.title })}
+          if (data.title) {
+            touchConversationCache(dispatch, { id, title: data.title })
+          }
         } catch {
           // title в кэше списка обновится при следующей инвалидации
         }
@@ -133,11 +147,10 @@ export const conversationsApi = baseApi.injectEndpoints({
           )
           return { data: { sent } }
         } catch (error) {
-          return { error: { status: getErrorStatus(error), message: getErrorMessage(error) } }
+          return { error: ApiErrors.normalize(error) }
         }
       },
-      // eslint-disable-next-line @typescript-eslint/unbound-method -- штатная деструктуризация аргументов RTK onQueryStarted; getState вызывается только внутри колбэка
-      async onQueryStarted(argument, { dispatch, getState, queryFulfilled }) {
+      async onQueryStarted(argument, { dispatch, queryFulfilled }) {
         const requestId = nextRequestId()
         dispatch(
           messageSending({
@@ -149,8 +162,7 @@ export const conversationsApi = baseApi.injectEndpoints({
         )
         try {
           const { data } = await queryFulfilled
-          const isActive = () =>
-            (getState() as unknown as { auth: { status: string } }).auth.status === 'authenticated'
+          const isActive = argument.isSessionActive ?? (() => true)
           const { answer, title } = await waitForAnswer(argument.conversationId, data.sent.id, isActive)
           const result: SendMessageResult = {
             user: normalizeUserMessage(data.sent),
@@ -176,8 +188,9 @@ export const conversationsApi = baseApi.injectEndpoints({
             fallbackTitle: argument.question,
             updatedAt: new Date().toISOString(),
           })
-          dispatch(conversationsApi.util.invalidateTags([{ type: 'Conversation', id: argument.conversationId }]))
-          dispatch(conversationsApi.util.invalidateTags(['Conversation']))
+          dispatch(
+            conversationsApi.util.invalidateTags([{ type: 'Conversation', id: argument.conversationId }, 'Conversation']),
+          )
         } catch (error) {
           dispatch(
             messageFailed({
@@ -198,7 +211,7 @@ export const conversationsApi = baseApi.injectEndpoints({
           await api.patch(`/messages/${encodeURIComponent(apiId)}`, { is_saved: isSaved })
           return { data: isSaved }
         } catch (error) {
-          return { error: { status: getErrorStatus(error), message: getErrorMessage(error) } }
+          return { error: ApiErrors.normalize(error) }
         }
       },
       invalidatesTags: (_result, _error, argument) => [{ type: 'Conversation', id: argument.conversationId }],
@@ -206,7 +219,9 @@ export const conversationsApi = baseApi.injectEndpoints({
         const patch = dispatch(
           conversationsApi.util.updateQueryData('getConversation', argument.conversationId, (draft) => {
             const m = draft.messages.find((x) => x.role === 'assistant' && x.apiId === argument.apiId)
-            if (m?.role === 'assistant') {m.isSaved = argument.isSaved}
+            if (m?.role === 'assistant') {
+              m.isSaved = argument.isSaved
+            }
           }),
         )
         try {
@@ -225,11 +240,17 @@ export const conversationsApi = baseApi.injectEndpoints({
 export function touchConversationCache(dispatch: AppDispatch, payload: TouchPayload): void {
   dispatch(
     conversationsApi.util.updateQueryData('getConversations', undefined, (draft) => {
-      const c = draft.find((index) => index.id === payload.id)
-      if (!c) {return}
-      if (payload.title) {c.title = payload.title}
-      else if (!c.title && payload.fallbackTitle) {c.title = truncate(payload.fallbackTitle)}
-      if (payload.updatedAt) {c.updatedAt = payload.updatedAt}
+      const c = draft.find((conversation) => conversation.id === payload.id)
+      if (!c) {
+        return
+      }
+      const nextTitle = payload.title ?? (!c.title && payload.fallbackTitle ? truncateText(payload.fallbackTitle) : undefined)
+      if (nextTitle !== undefined) {
+        c.title = nextTitle
+      }
+      if (payload.updatedAt) {
+        c.updatedAt = payload.updatedAt
+      }
     }),
   )
 }

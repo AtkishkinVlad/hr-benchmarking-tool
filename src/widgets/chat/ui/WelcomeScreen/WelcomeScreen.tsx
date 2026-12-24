@@ -1,5 +1,5 @@
 import type { AskFn } from '@/features/ask-question'
-import { setDraft } from '@/entities/conversation'
+import { requestComposerFocus, setDraft } from '@/entities/conversation'
 import { useAppDispatch } from '@/shared/lib/redux'
 import { BarChartIcon, Button, SparkleIcon } from '@/shared/ui'
 import styles from './WelcomeScreen.module.css'
@@ -22,12 +22,7 @@ export default function WelcomeScreen({ onAsk, busy }: WelcomeScreenProperties) 
 
   const prefill = (text: string) => {
     dispatch(setDraft(text))
-    setTimeout(() => {
-      const element = document.querySelector('#composer-input') as HTMLTextAreaElement | null
-      if (!element) {return}
-      element.focus()
-      element.setSelectionRange(text.length, text.length)
-    }, 0)
+    dispatch(requestComposerFocus())
   }
 
   return (

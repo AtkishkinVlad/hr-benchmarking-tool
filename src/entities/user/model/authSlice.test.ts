@@ -55,6 +55,7 @@ describe('authSlice', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     storage.clear()
+    vi.stubEnv('VITE_TOKEN_KEY', 'test-key')
   })
 
   it('login успех: токен сохранён, статус authenticated, пользователь в сторе', async () => {
@@ -65,7 +66,7 @@ describe('authSlice', () => {
     await store.dispatch(authApi.endpoints.login.initiate({ email: ' a@b.c ', password: 'pw' }))
 
     expect(mockApi.post).toHaveBeenCalledWith('/auth/login', { email: 'a@b.c', password: 'pw' }, { skipAuthEvent: true })
-    expect(getToken()).toBe('tok-1')
+    expect(await getToken()).toBe('tok-1')
     expect(store.getState().auth).toMatchObject({ status: 'authenticated', loginLoading: false, loginError: null })
     expect(store.getState().auth.user?.email).toBe('a@b.c')
   })
@@ -80,7 +81,7 @@ describe('authSlice', () => {
     expect(auth.status).toBe('unauthenticated')
     expect(auth.loginLoading).toBe(false)
     expect(auth.loginError).toBe('Неверная почта или пароль.')
-    expect(getToken()).toBeNull()
+    expect(await getToken()).toBeNull()
   })
 
   it('login 429: показывает текст про лимит попыток', async () => {
@@ -94,7 +95,7 @@ describe('authSlice', () => {
 
   it('me успех: восстанавливает сессию', async () => {
     mockApi.get.mockResolvedValue({ data: { id: 1, email: 'a@b.c', role: 'user' } })
-    setToken('tok-old')
+    await setToken('tok-old')
     const store = makeStore({ ...AUTHENTICATED, status: 'checking', user: null })
 
     await store.dispatch(authApi.endpoints.me.initiate())
@@ -105,7 +106,7 @@ describe('authSlice', () => {
 
   it('me 401: тихий выход без сообщения об ошибке, токен очищен', async () => {
     mockApi.get.mockRejectedValue(axiosError(401, 'Unauthorized'))
-    setToken('tok-old')
+    await setToken('tok-old')
     const store = makeStore({ ...AUTHENTICATED, status: 'checking', user: null })
 
     await store.dispatch(authApi.endpoints.me.initiate())
@@ -113,7 +114,7 @@ describe('authSlice', () => {
     const { auth } = store.getState()
     expect(auth.status).toBe('unauthenticated')
     expect(auth.loginError).toBeNull()
-    expect(getToken()).toBeNull()
+    expect(await getToken()).toBeNull()
   })
 
   it('sessionExpired ставит флаг только при активной сессии', () => {
@@ -129,7 +130,7 @@ describe('authSlice', () => {
   it('logout: очищает токен, сбрасывает auth и кэш RTK Query', async () => {
     mockApi.post.mockResolvedValue({ data: {} })
     mockApi.get.mockResolvedValue({ data: { id: 1, email: 'a@b.c', role: 'user' } })
-    setToken('tok-1')
+    await setToken('tok-1')
     const store = makeStore(AUTHENTICATED)
 
     await store.dispatch(authApi.endpoints.me.initiate())
@@ -138,27 +139,37 @@ describe('authSlice', () => {
     await store.dispatch(authApi.endpoints.logout.initiate())
 
     expect(mockApi.post).toHaveBeenCalledWith('/auth/logout', undefined, { skipAuthEvent: true })
-    expect(getToken()).toBeNull()
+    expect(await getToken()).toBeNull()
     expect(store.getState().auth.status).toBe('unauthenticated')
     expect(store.getState().auth.user).toBeNull()
     expect(store.getState().api.queries).toEqual({})
   })
 
   it('logout с remote:false не вызывает сервер, но очищает локальную сессию', async () => {
-    setToken('tok-1')
+    await setToken('tok-1')
     const store = makeStore(AUTHENTICATED)
 
     await store.dispatch(authApi.endpoints.logout.initiate({ remote: false }))
 
     expect(mockApi.post).not.toHaveBeenCalled()
-    expect(getToken()).toBeNull()
+    expect(await getToken()).toBeNull()
     expect(store.getState().auth.status).toBe('unauthenticated')
   })
 
-  it('токен-бокс работает: setToken/getToken/clearToken', () => {
-    setToken('tok-x')
-    expect(getToken()).toBe('tok-x')
+  it('токен-бокс работает: setToken/getToken/clearToken, в хранилище — не открытый JWT', async () => {
+    await setToken('tok-x')
+    const raw = storage.get('hr_chat_token')
+    expect(raw).toBeTruthy()
+    expect(raw).not.toContain('tok-x')
+    expect(await getToken()).toBe('tok-x')
     clearToken()
-    expect(getToken()).toBeNull()
+    expect(await getToken()).toBeNull()
+  })
+
+  it('без VITE_TOKEN_KEY: токен хранится открыто (dev-fallback)', async () => {
+    vi.stubEnv('VITE_TOKEN_KEY', '')
+    await setToken('tok-open')
+    expect(storage.get('hr_chat_token')).toBe('tok-open')
+    expect(await getToken()).toBe('tok-open')
   })
 })

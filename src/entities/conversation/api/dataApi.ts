@@ -1,4 +1,4 @@
-import { filenameFromHeaders } from '@/shared/lib/download'
+import { Downloads } from '@/shared/lib/download'
 import { api } from '@/shared/api/client'
 
 // в openapi.json нет эндпоинтов раздела «Данные». Пути ниже — предполагаемый контракт экрана
@@ -6,7 +6,7 @@ export const dataApi = {
   downloadTemplate: () =>
     api
       .get<Blob>('/data/template', { responseType: 'blob', timeout: 60_000 })
-      .then((r) => ({ blob: r.data, filename: filenameFromHeaders(r.headers['content-disposition']) })),
+      .then((r) => ({ blob: r.data, filename: Downloads.filenameFromHeaders(r.headers['content-disposition']) })),
 
   /**
   Заменить данные содержимым XLSX. POST /data/upload, multipart/form-data, поле `file`.

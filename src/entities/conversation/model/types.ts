@@ -8,7 +8,7 @@ export interface TableColumn {
 }
 
 export interface TableRow {
-  id: string | number
+  id: string
   cells: Record<string, CellValue>
   highlight: boolean
 }
@@ -72,6 +72,16 @@ export interface AssistantChatMessage {
 }
 
 export type ChatMessage = UserChatMessage | AssistantChatMessage
+
+/**
+Единый набор действий с сообщениями — пробрасывается через слои одним объектом.
+*/
+export interface MessageActions {
+  busy: boolean
+  onAsk: (question: string) => void
+  onRetry: (message: AssistantChatMessage) => void
+  onToggleSave: (message: AssistantChatMessage) => void
+}
 
 export interface Conversation {
   id: string
